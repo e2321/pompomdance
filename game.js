@@ -50,7 +50,7 @@ const CFG = {
   itemW: { radar: 1, stun: 1, wakame: 1, armor: 1, glasses: 1.5 },
   dances: [
     null,
-    { A: 0.78, w: 4.2, drain: 7, cost: 8, move: 0.85, beat: 0.8, n: "横揺れ" },
+    { A: 1.55, w: 4.2, drain: 7, cost: 8, move: 0.85, beat: 0.8, n: "横揺れ" },
     { A: 0.9, w: 5, drain: 9, cost: 12, move: 0.58, beat: 0.6, n: "POP" },
     { A: 0.55, w: 6, drain: 10, cost: 18, move: 0.35, beat: 0.45, n: "RUSH" },
   ],
@@ -75,8 +75,8 @@ const angD = (a, b) => {
 const cv = $("c"),
   R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x241b38);
-scene.fog = new THREE.Fog(0x241b38, 14, 75);
+scene.background = new THREE.Color(0x161720);
+scene.fog = new THREE.Fog(0x161720, 14, 75);
 const cam = new THREE.PerspectiveCamera(75, 1, 0.1, 150);
 cam.rotation.order = "YXZ";
 scene.add(cam);
@@ -88,28 +88,59 @@ function resize() {
 }
 addEventListener("resize", resize);
 resize();
-scene.add(new THREE.AmbientLight(0x7766bb, 0.9));
+scene.add(new THREE.AmbientLight(0x9399ad, 0.63));
 const sun = new THREE.DirectionalLight(0xffffff, 0.8);
 sun.position.set(20, 40, 10);
 scene.add(sun);
 [
-  [0xff2fd0, -20, 0],
-  [0x35f0ff, 20, 0],
+  [0xf09664, -20, 0],
+  [0x95c8ef, 20, 0],
   [0xffd24a, 0, 0],
 ].forEach(([c, x, z]) => {
   const l = new THREE.PointLight(c, 1.1, 45);
   l.position.set(x, 6, z);
   scene.add(l);
 });
+// Procedural concrete gives the arena texture without external assets.
+function concreteTexture() {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext("2d");
+  const pixels = context.createImageData(size, size);
+  let seed = 1483;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      const aggregate = (seed >>> 25) * 0.32;
+      const mottling =
+        Math.sin((x * Math.PI) / 32) * Math.cos((y * Math.PI) / 64) * 11;
+      const seam = x < 2 || y < 2 ? -28 : 0;
+      const value = 139 + aggregate + mottling + seam;
+      const i = (y * size + x) * 4;
+      pixels.data.set([value, value, value, 255], i);
+    }
+  }
+  context.putImageData(pixels, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy());
+  return texture;
+}
+const concrete = concreteTexture();
+const floorTexture = concrete.clone();
+floorTexture.repeat.set(18, 18);
+floorTexture.needsUpdate = true;
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(72, 72),
-  new THREE.MeshLambertMaterial({ color: 0x302c44 }),
+  new THREE.MeshStandardMaterial({
+    color: 0x77717b,
+    map: floorTexture,
+    roughness: 0.85,
+  }),
 );
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
-const grid = new THREE.GridHelper(72, 36, 0xff496c, 0x514763);
-grid.position.y = 0.02;
-scene.add(grid);
 
 // ===== フィールド =====
 const statG = new THREE.Group(),
@@ -121,9 +152,12 @@ function addBox(x, z, w, d, h, wall, col) {
   const G = wall ? statG : rndG,
     m = new THREE.Mesh(
       new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshLambertMaterial({
-        color: col || (wall ? 0x1d1440 : 0x423654),
-        emissive: col === 0x9fefff ? 0x3a8aa0 : 0,
+      new THREE.MeshStandardMaterial({
+        color: col || (wall ? 0x666571 : 0x777780),
+        map: col ? null : concrete,
+        roughness: col ? 0.25 : 0.82,
+        metalness: col ? 0.45 : 0.12,
+        emissive: col === 0x9fefff ? 0x183e47 : 0,
       }),
     );
   m.position.set(x, h / 2, z);
@@ -132,11 +166,11 @@ function addBox(x, z, w, d, h, wall, col) {
     const neon = col
       ? 0x59f6da
       : [0xff496c, 0xffd537, 0xa08aff][Math.abs(Math.floor(x + z)) % 3];
-    block(m, neon, 0, h / 2 - 0.16, 0, w + 0.035, 0.18, d + 0.035);
+    block(m, neon, 0, h / 2 - 0.16, 0, w + 0.035, 0.065, d + 0.035);
     block(m, 0x171521, 0, 0.14 - h / 2, 0, w + 0.04, 0.28, d + 0.04);
     for (const s of [-1, 1]) {
-      block(m, neon, s * (w / 2 - 0.14), 0.05, 0, 0.11, h - 0.65, d + 0.025);
-      block(m, neon, 0, 0.05, s * (d / 2 - 0.14), w + 0.025, h - 0.65, 0.11);
+      block(m, neon, s * (w / 2 - 0.14), 0.05, 0, 0.11, h - 0.65, 0.085);
+      block(m, neon, 0, 0.05, s * (d / 2 - 0.14), 0.085, h - 0.65, 0.11);
     }
     if (!col)
       for (const side of [-1, 1]) {
@@ -396,7 +430,9 @@ function pick(e, it) {
     else e.san = Math.min(100, e.san + CFG.healSan);
     n = e.team === "D" ? "HP回復" : "正気度回復";
   } else {
-    const pl = [...BLIND.C, ...BLIND[e.team]],
+    const pl = [...BLIND.C, ...BLIND[e.team]].filter(
+        (item) => item.id !== "radar" || e.team === "K",
+      ),
       tot = pl.reduce((s, x) => s + CFG.itemW[x.id], 0);
     let r = Math.random() * tot,
       c = pl[0];
@@ -1017,6 +1053,13 @@ function sway(e, s) {
   e.sz = z;
 }
 
+function danceOffset(e) {
+  const beatPhase = phase(e);
+  if (e.dance !== 1) return Math.cos(beatPhase);
+  // The original dance's broad side-to-side swing follows the two-step pose.
+  return 0.88 * Math.cos(2 * beatPhase) + 0.12 * Math.cos(6 * beatPhase);
+}
+
 const gunVM = new THREE.Mesh(
   new THREE.BoxGeometry(0.1, 0.12, 0.6),
   new THREE.MeshLambertMaterial({ color: 0x333333 }),
@@ -1552,7 +1595,7 @@ function statusUI(dt) {
           : "残弾 " + P.ammo + " / " + CFG.mag + "　R 再装填")) +
     "<br>Ctrl 蘇生 " +
     (P.abilCD > 0 ? Math.ceil(P.abilCD) + "s" : "可") +
-    "　V 視点";
+    (canUseThirdPerson() ? "　V 視点" : "");
 }
 
 const mm = $("mm"),
@@ -1581,7 +1624,7 @@ function drawMini() {
   for (const e of ents) {
     if (e === v) continue;
     const al = e.team === v.team;
-    if (!al && !(v.radar > 0 && e.alive)) continue;
+    if (!al && !(v.team === "K" && v.radar > 0 && e.alive)) continue;
     const x = X(e.x),
       z = Z(e.z);
     if (!e.alive) {
@@ -1613,7 +1656,7 @@ function drawMini() {
   mc.lineTo(px - fz * 4 - fx * 3, pz + fx * 4 - fz * 3);
   mc.lineTo(px + fz * 4 - fx * 3, pz - fx * 4 - fz * 3);
   mc.fill();
-  if (v.radar > 0) {
+  if (v.team === "K" && v.radar > 0) {
     mc.fillStyle = "#ff3355";
     mc.font = "11px sans-serif";
     mc.fillText("RADAR " + Math.ceil(v.radar) + "s", 4, 12);
@@ -2049,10 +2092,7 @@ function update(dt) {
       e.curA +=
         (D.A + Math.min(e.combo, CFG.comboMax) * CFG.comboSway - e.curA) *
         Math.min(1, dt * 6);
-      s =
-        e.curA *
-        Math.cos(phase(e) * (e.dance === 1 ? 2 : 1)) *
-        Math.min(1, e.danceT / 0.3);
+      s = e.curA * danceOffset(e) * Math.min(1, e.danceT / 0.3);
     }
     sway(e, s);
   }
@@ -2131,8 +2171,12 @@ function update(dt) {
   }
 }
 let tp = false;
+function canUseThirdPerson() {
+  return P?.team === "D" && P.alive && P.dance > 0 && !P.heal;
+}
 addEventListener("keydown", (e) => {
   if (e.code === "KeyV" && state === "play" && !paused && P && !e.repeat) {
+    if (!canUseThirdPerson()) return;
     tp = !tp;
     say(tp ? "三人称視点（Vで一人称に戻る）" : "一人称視点", 1.2, true);
   }
@@ -2165,6 +2209,7 @@ function stepSnd(e) {
   }
 }
 function animate(dt) {
+  if (!canUseThirdPerson()) tp = false;
   const v = viewE();
   if (state === "play" && !paused && intro <= 0) {
     const lead = v.dance
@@ -2197,9 +2242,62 @@ function animate(dt) {
   }
 }
 
+// Draw with depth testing and suppress bars if the player is behind cover.
+function updateOverheadBars() {
+  const eye = viewE();
+  for (const e of ents) {
+    const mesh = e.mesh;
+    const visible =
+      mesh.visible &&
+      e.alive &&
+      Math.hypot(e.sx - cam.position.x, e.sz - cam.position.z) <= 23 &&
+      los(eye.sx, eye.sz, e.sx, e.sz) &&
+      los(cam.position.x, cam.position.z, e.sx, e.sz);
+    let bar = mesh.userData.overhead;
+    if (!visible) {
+      if (bar) bar.sprite.visible = false;
+      continue;
+    }
+    if (!bar) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 96;
+      canvas.height = 12;
+      const texture = new THREE.CanvasTexture(canvas);
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: texture,
+          depthTest: true,
+          depthWrite: false,
+        }),
+      );
+      sprite.scale.set(0.66, 0.083, 1);
+      mesh.add(sprite);
+      bar = mesh.userData.overhead = {
+        sprite,
+        texture,
+        context: canvas.getContext("2d"),
+        value: -1,
+      };
+    }
+    bar.sprite.visible = true;
+    const human = mesh.userData.guest?.root.visible;
+    bar.sprite.position.set(0, e.team === "K" ? 2.48 : human ? 2.4 : 2.66, 0);
+    const value = Math.round(
+      clamp(e.team === "K" ? e.san / 100 : e.hp / CFG.dHP, 0, 1) * 90,
+    );
+    if (value === bar.value) continue;
+    bar.value = value;
+    bar.context.fillStyle = "#101218";
+    bar.context.fillRect(0, 0, 96, 12);
+    bar.context.fillStyle = e.team === "K" ? "#59f6da" : "#ff496c";
+    bar.context.fillRect(3, 3, value, 6);
+    bar.texture.needsUpdate = true;
+  }
+}
+
 function updCam(dt) {
   const v = viewE();
-  cam.position.set(v.sx, 1.6, v.sz);
+  cam.position.set(v.x + (v.sx - v.x) * 0.28, 1.6, v.z + (v.sz - v.z) * 0.28);
   let roll = 0,
     fov = 75,
     ins = 0;
@@ -2302,7 +2400,10 @@ function disposeTree(g) {
 }
 function clearAll() {
   release();
-  ents.forEach((e) => disposeTree(e.mesh));
+  ents.forEach((e) => {
+    e.mesh.userData.overhead?.texture.dispose();
+    disposeTree(e.mesh);
+  });
   disposeTree(itemG);
   disposeTree(rndG);
   lb.forEach((b) => scene.remove(b.mesh));
@@ -2327,7 +2428,7 @@ function begin() {
   $("hud").classList.toggle("training", practice);
   roundT = (net.host && lob.time) || CFG.round;
   release();
-  tp = P.team === "D";
+  tp = false;
   intro = 2;
   $("msg").textContent = $("feedback").textContent = "";
   $("tip").textContent =
@@ -2931,10 +3032,7 @@ function clientTick(dt) {
       e.curA +=
         (D.A + Math.min(e.combo, CFG.comboMax) * CFG.comboSway - e.curA) *
         Math.min(1, dt * 6);
-      s =
-        e.curA *
-        Math.cos(phase(e) * (e.dance === 1 ? 2 : 1)) *
-        Math.min(1, e.danceT / 0.3);
+      s = e.curA * danceOffset(e) * Math.min(1, e.danceT / 0.3);
     }
     sway(e, s);
   }
@@ -3678,7 +3776,7 @@ function loop(now) {
         if (intro <= 0)
           say(
             practice
-              ? "白枠で Space → J → Space → K"
+              ? "白枠で Space → J → Space → K　｜　V でダンスを見る"
               : role === "K"
                 ? "ダンサーを撃て!"
                 : "キラーの視界で踊れ!",
@@ -3688,6 +3786,7 @@ function loop(now) {
     }
     animate(dt);
     updCam(dt);
+    updateOverheadBars();
     if (P) hud(paused && !net.on ? 0 : dt);
     drawRhythm();
     drawMini();
