@@ -2197,8 +2197,8 @@ function stepSnd(e) {
   }
 }
 function animate(dt) {
-  tp = v.team === "D" && v.alive && v.dance > 0;
   const v = viewE();
+  tp = v.team === "D" && v.alive && v.dance > 0;
   if (state === "play" && !paused && intro <= 0) {
     const lead = v.dance
       ? v
