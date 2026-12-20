@@ -50,7 +50,7 @@ const CFG = {
   itemW: { radar: 1, stun: 1, wakame: 1, armor: 1, glasses: 1.5 },
   dances: [
     null,
-    { A: 1.55, w: 4.2, drain: 7, cost: 8, move: 0.85, beat: 0.8, n: "横揺れ" },
+    { A: 2.2, w: 4.2, drain: 7, cost: 8, move: 0.85, beat: 0.8, n: "横揺れ" },
     { A: 0.9, w: 5, drain: 9, cost: 12, move: 0.58, beat: 0.6, n: "POP" },
     { A: 0.55, w: 6, drain: 10, cost: 18, move: 0.35, beat: 0.45, n: "RUSH" },
   ],
@@ -1054,10 +1054,8 @@ function sway(e, s) {
 }
 
 function danceOffset(e) {
-  const beatPhase = phase(e);
-  if (e.dance !== 1) return Math.cos(beatPhase);
-  // The original dance's broad side-to-side swing follows the two-step pose.
-  return 0.88 * Math.cos(2 * beatPhase) + 0.12 * Math.cos(6 * beatPhase);
+  // Travel across the full width on alternating beats, close to the original tempo.
+  return Math.cos(phase(e));
 }
 
 const gunVM = new THREE.Mesh(
@@ -1594,8 +1592,7 @@ function statusUI(dt) {
           ? "再装填 " + P.rel.toFixed(1)
           : "残弾 " + P.ammo + " / " + CFG.mag + "　R 再装填")) +
     "<br>Ctrl 蘇生 " +
-    (P.abilCD > 0 ? Math.ceil(P.abilCD) + "s" : "可") +
-    (canUseThirdPerson() ? "　V 視点" : "");
+    (P.abilCD > 0 ? Math.ceil(P.abilCD) + "s" : "可");
 }
 
 const mm = $("mm"),
@@ -2171,16 +2168,7 @@ function update(dt) {
   }
 }
 let tp = false;
-function canUseThirdPerson() {
-  return P?.team === "D" && P.alive && P.dance > 0 && !P.heal;
-}
-addEventListener("keydown", (e) => {
-  if (e.code === "KeyV" && state === "play" && !paused && P && !e.repeat) {
-    if (!canUseThirdPerson()) return;
-    tp = !tp;
-    say(tp ? "三人称視点（Vで一人称に戻る）" : "一人称視点", 1.2, true);
-  }
-});
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function stepSnd(e) {
   if (
     e.px === undefined ||
@@ -2209,7 +2197,7 @@ function stepSnd(e) {
   }
 }
 function animate(dt) {
-  if (!canUseThirdPerson()) tp = false;
+  tp = v.team === "D" && v.alive && v.dance > 0;
   const v = viewE();
   if (state === "play" && !paused && intro <= 0) {
     const lead = v.dance
@@ -2296,11 +2284,23 @@ function updateOverheadBars() {
 }
 
 function updCam(dt) {
+  let closeDanceCamera = false;
   const v = viewE();
   cam.position.set(v.x + (v.sx - v.x) * 0.28, 1.6, v.z + (v.sz - v.z) * 0.28);
   let roll = 0,
-    fov = 75,
-    ins = 0;
+    fov = 75;
+  const distorted = v.team === "K" && !reducedMotion.matches;
+  const sanityLoss = clamp(1 - v.san / 100, 0, 1);
+  if (distorted) {
+    roll =
+      Math.sin(tm * 2.3) * sanityLoss * 0.14 +
+      Math.sin(tm * 13) * 0.0012 * v.dr;
+    fov += sanityLoss * 10 * Math.sin(tm * 1.7) + v.dr * 0.15;
+  }
+  cv.style.filter =
+    distorted && (sanityLoss > 0.05 || v.dr > 1)
+      ? `blur(${(sanityLoss * 2.4).toFixed(2)}px) hue-rotate(${(Math.sin(tm * 2) * 45 * (sanityLoss + v.dr / 30)).toFixed(0)}deg) saturate(${(1 + sanityLoss * 1.6).toFixed(2)}) brightness(${1 + Math.sin(tm * 12) * Math.min(0.14, sanityLoss * 0.12 + v.dr * 0.004)})`
+      : "none";
 
   if (practice && tp && state === "play") {
     ents[0].mesh.visible = false;
@@ -2335,22 +2335,21 @@ function updCam(dt) {
       free(v.sx + sn * cp * (D + 0.2), v.sz + cs * cp * (D + 0.2), 0.28)
     )
       D += 0.2;
-    if (D < 2) v.mesh.visible = false;
-    else
-      cam.position.set(
-        v.sx + sn * cp * D,
-        Math.max(0.5, 2.63 - Math.sin(v.pitch) * D),
-        v.sz + cs * cp * D,
-      );
+    cam.position.set(
+      v.sx + sn * cp * D,
+      Math.max(0.5, 2.63 - Math.sin(v.pitch) * D) + Math.max(0, 2 - D) * 0.6,
+      v.sz + cs * cp * D,
+    );
+    closeDanceCamera = D < 2;
+    if (closeDanceCamera) cam.lookAt(v.sx - sn * 1.4, 1.25, v.sz - cs * 1.4);
   }
-  cam.rotation.set(v.pitch, v.yaw, roll);
+  if (!closeDanceCamera) cam.rotation.set(v.pitch, v.yaw, roll);
   if (Math.abs(cam.fov - fov) > 0.05) {
     cam.fov = fov;
     cam.updateProjectionMatrix();
   }
   gunVM.visible = v.team === "K" && !v.insane && !tp;
   gunVM.position.z = -0.6 + (v.cd > 0 ? (0.1 * v.cd) / CFG.fireCD : 0);
-  cv.style.filter = "none";
   $("psy").style.opacity =
     v.team === "K" ? (v.insane ? 0.55 : clamp(v.dr / 35, 0, 0.5)) : 0;
   const h = $("hit");
@@ -3776,7 +3775,7 @@ function loop(now) {
         if (intro <= 0)
           say(
             practice
-              ? "白枠で Space → J → Space → K　｜　V でダンスを見る"
+              ? "白枠で Space → J → Space → K"
               : role === "K"
                 ? "ダンサーを撃て!"
                 : "キラーの視界で踊れ!",
