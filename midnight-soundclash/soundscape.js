@@ -32,9 +32,12 @@ function firstDanceNote(dance) {
   return clip.beatOrigin + Math.max(0, Math.ceil((0.48 - clip.beatOrigin) / beat)) * beat;
 }
 
+function rhythmInterval(dance) {
+  return CFG.dances[dance].beat * (dance === 4 ? 2 : 1);
+}
 function makeRhythm(e) {
   return { dance: e.dance, serial: e.danceSerial, t: e.danceT, notes: [],
-    last: firstDanceNote(e.dance) - CFG.dances[e.dance].beat, j: "", jt: 0, jc: "#fff" };
+    last: firstDanceNote(e.dance) - rhythmInterval(e.dance), j: "", jt: 0, jc: "#fff" };
 }
 
 function stopDanceVoice(e) {

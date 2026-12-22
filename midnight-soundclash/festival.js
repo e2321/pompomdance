@@ -19,8 +19,8 @@ const styles = [
   [
     "ブレイクダンス",
     "Breaking",
-    "低い姿勢で回転し接近戦に強い · 消耗が大きい",
-    "Low spins, close-range bonus · high stamina cost",
+    "低い姿勢で回転 · SpaceとShiftも使用 · 2拍に1回攻撃",
+    "Low spins · Space and Shift · attacks every two beats",
   ],
   [
     "ムーンウォーク",
@@ -236,6 +236,12 @@ function home() {
   });
   btn(x, tr("設定", "Settings"), settings);
   btn(x, tr("チュートリアル", "Tutorial"), tutorialInvite);
+  const pauseAudio = $("pause-audio");
+  pauseAudio.replaceChildren();
+  const audioTitle = document.createElement("summary");
+  audioTitle.textContent = tr("音量", "Volume");
+  pauseAudio.append(audioTitle);
+  volumeSettings(pauseAudio);
   $("resume").textContent = tr("再開", "Resume");
   $("quit").textContent = $("b-title").textContent = tr("タイトル", "Title");
 }
@@ -279,8 +285,7 @@ function itemGuide(returnTo) {
   }
   btn(panel, tr("戻る", "Back"), returnTo);
 }
-function settings() {
-  const s = desk(tr("設定", "Settings"));
+function volumeSettings(s) {
   for (const [key, title] of [
     ["music", tr("音楽", "Music")],
     ["effects", tr("効果音・環境音", "Effects and ambience")],
@@ -301,6 +306,10 @@ function settings() {
     label.append(input);
     s.append(label);
   }
+}
+function settings() {
+  const s = desk(tr("設定", "Settings"));
+  volumeSettings(s);
   for (const [key, title, factor] of [
     ["sensitivity", tr("通常時の視点感度", "Normal look sensitivity"), 1],
     ["danceSensitivity", tr("ダンス中の視点感度", "Dance look sensitivity"), 0.5],
@@ -476,7 +485,7 @@ function draft(team, previousIds, selected = []) {
         const stats = document.createElement("small");
         stats.className = "move-stats";
         stats.textContent = tr("威力 ", "Power ") + move.drain + tr("　消耗 ", "　Cost ") + move.cost
-          + "\n" + tr("難度 ", "Difficulty ") + "●".repeat(move.beat < .5 ? 3 : move.beat < .7 ? 2 : 1)
+          + "\n" + tr("難度 ", "Difficulty ") + "●".repeat(id === 4 ? 4 : move.beat < .5 ? 3 : move.beat < .7 ? 2 : 1)
           + "\nSUPER  " + ability;
         card.lastChild.append(stats);
       }
@@ -513,8 +522,8 @@ function matchHUD() {
   $("tip").textContent =
     P.team === "D"
       ? tr(
-          "左クリックで踊る。左右クリックで拍を刻む。Qで停止、Spaceでジャンプ、Vでスーパー。",
-          "Left click to dance. Use either mouse button to hit beats. Q stops, Space jumps, V activates Super.",
+          "左クリックで踊る。左右クリックとSpaceで拍を刻む。ブレイクダンスはShiftも使用。Qで停止、Vでスーパー。",
+          "Left click to dance. Hit beats with either mouse button or Space. Breaking also uses Shift. Q stops and V activates Super.",
         )
       : tr("左クリックで射撃。右クリック長押しで照準。Rでリロード。Spaceでジャンプ。", "Left click fires. Hold right click to aim. R reloads. Space jumps.");
 }

@@ -4,7 +4,7 @@ const lessonText = [
   ["マウスで視点を動かす","Look around with the mouse"],
   ["Spaceでジャンプする","Jump with Space"],
   ["左クリックでダンスを始める","Left-click to start dancing"],
-  ["左右クリックを拍に合わせる · PERFECT / GOOD / MISS · PERFECTを1回","Follow the beat prompts · PERFECT / GOOD / MISS · hit 1 PERFECT"],
+  ["左右クリック・Space・Shiftを拍に合わせる · PERFECT / GOOD / MISS · PERFECTを1回","Follow the click, Space and Shift prompts · PERFECT / GOOD / MISS · hit 1 PERFECT"],
   ["スタミナを使い切る前にQで停止 · PERFECT分のHPが戻る","Press Q before stamina runs out to recover HP from PERFECT beats"],
   ["もう一度踊り、PERFECTで残りのゲージをためる","Dance again and fill the remaining gauge with PERFECT beats"],
   ["Vでスーパーを発動 · ブレイクダンスは1対1で自身を回復","Press V for Super · In 1v1, Breaking heals you"],

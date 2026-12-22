@@ -28,8 +28,8 @@ const CFG = {
   energyGain: 10,
   energyCap: 105,
   stamDrain: 12,
-  stamRegen: 10.8,
-  stamRecoveryDelay: 0.9,
+  stamRegen: 7.2,
+  stamRecoveryDelay: 1.5,
   minStart: 15,
   slowT: 4,
   slowMul: 0.4,
@@ -1028,6 +1028,7 @@ function danceOffset(e) {
   // Travel across the full width on alternating beats, close to the original tempo.
   const p = phase(e);
   if (e.dance === 5) return 0.42 * Math.sin(p);
+  if (e.dance === 4) return .54 * Math.cos(p);
   return Math.cos(p);
 }
 
@@ -1585,6 +1586,8 @@ const rc = $("rc"),
   TY = [
     ["L CLICK", "#ff7190"],
     ["R CLICK", "#ffd537"],
+    ["SPACE", "#92e8cd"],
+    ["SHIFT", "#c5a0ff"],
   ];
 function rMiss(e) {
   e.combo = 0;
@@ -1598,14 +1601,15 @@ function rhythmInput(type) {
     r = e.rh;
   if (!r || intro > 0 || e.heal || e.stun > 0) return;
   const time = danceAudioTime(e);
-  const b = r.notes.find((n) => !n.done && Math.abs(n.t - time) <= 0.16);
+  const window = e.dance === 4 ? .107 : .16;
+  const b = r.notes.find((n) => !n.done && Math.abs(n.t - time) <= window);
   if (!b) return;
   b.done = true;
   if (b.type !== type) {
     rMiss(e);
     return;
   }
-  const pf = Math.abs(b.t - time) <= 0.065;
+  const pf = Math.abs(b.t - time) <= (e.dance === 4 ? .037 : .065);
   e.combo++;
   e.best = Math.max(e.best, e.combo);
   e[pf ? "perfect" : "good"]++;
@@ -1619,24 +1623,24 @@ function rhythmInput(type) {
 }
 function rhythmUpdate(e, dt) {
   const r = e.rh,
-    D = CFG.dances[e.dance];
+    interval = rhythmInterval(e.dance);
   r.t = danceAudioTime(e);
   r.jt -= dt;
   const pattern = [
     null,
-    [0, 1, 0, 1],
-    [0, 0, 1, 0, 0, 1, 0, 1],
+    [0, 1, 2, 1],
+    [0, 2, 1, 0, 1, 2, 0, 1],
     [0, 1, 1, 0, 0, 1, 1, 0],
-    [0, 0, 1, 1, 1, 0],
-    [0, 0, 1, 0, 0, 1],
+    [3, 0, 2, 1, 3, 2, 0, 3, 1, 2, 3, 0],
+    [0, 2, 1, 2, 0, 1],
   ][e.dance];
   if (r.last < r.t - 0.16) {
-    const skipped = Math.max(0, Math.floor((r.t - 0.16 - r.last) / D.beat));
-    r.last += skipped * D.beat;
+    const skipped = Math.max(0, Math.floor((r.t - 0.16 - r.last) / interval));
+    r.last += skipped * interval;
     r.index = (r.index ?? -1) + skipped;
   }
   while (r.last < r.t + 1.55) {
-    r.last += D.beat;
+    r.last += interval;
     r.index = (r.index ?? -1) + 1;
     r.notes.push({ t: r.last, type: pattern[r.index % pattern.length] });
   }
@@ -1645,7 +1649,7 @@ function rhythmUpdate(e, dt) {
       n.tk = true;
       if (!danceClips[e.dance]) snd([330, 440][n.type], 0.09, "triangle", 0.09);
     }
-    if (!n.done && r.t > n.t + 0.16) {
+    if (!n.done && r.t > n.t + (e.dance === 4 ? .107 : .16)) {
       n.done = true;
       rMiss(e);
     }
@@ -2029,7 +2033,7 @@ function aiD(e, dt) {
     a.dd -= dt;
     a.ns = expo ? 0 : a.ns + dt;
     if (e.danceT >= a.nextDanceNote) {
-      a.nextDanceNote += CFG.dances[dance].beat;
+      a.nextDanceNote += rhythmInterval(dance);
       if (
         e.danceT > 0.3 &&
         Math.random() < (cpuRun?.stage.beatRate ?? CFG.aiAcc)
@@ -2150,7 +2154,7 @@ function doAbil() {
   if (!useAbility(P)) say("近くに蘇生できる味方がいません", 1.4, true);
 }
 function killerShot(e) {
-  const spread = aimHeld ? 0 : .026;
+  const spread = aimHeld ? 0 : .019;
   const yaw = e.yaw + (Math.random() - .5) * spread;
   const pitch = e.pitch + (Math.random() - .5) * spread;
   const cp = Math.cos(pitch);
@@ -2620,6 +2624,7 @@ function mkEnts() {
 function begin(duration) {
   $("cross").style.display = "";
   freeLook = false;
+  needsOnlineLock = net.on;
   $("hud").classList.toggle("training", practice);
   roundT = roundDuration = cpuRun?.stage.seconds ?? (duration || CFG.round + (teamSize - 2) * 20);
   clearStageBanner();
@@ -2633,7 +2638,7 @@ function begin(duration) {
   $("tip").textContent =
     (net.on ? "オンライン対戦は進行中　" : "") +
     (P.team === "D"
-      ? "左クリックで踊る　左右クリックで拍を刻む　Qで停止　Spaceでジャンプ"
+      ? "左クリックで踊る　左右クリック・Spaceで拍を刻む　ブレイクダンスはShiftも使用　Qで停止"
       : "左クリックで攻撃　R 再装填　踊りから視線を外す");
   state = "play";
   paused = false;
@@ -2712,10 +2717,8 @@ function startGame(r, hs, fill, options = matchOptions) {
         : "キラーの視界で踊れ!",
     2.4,
   );
-  if (net.host) {
-    paused = true;
-    $("s-pause").classList.remove("hide");
-  } else resumeMatch();
+  if (net.host) enableFreeLook();
+  else resumeMatch();
 }
 function netStart(m) {
   practice = false;
@@ -2748,8 +2751,7 @@ function netStart(m) {
   begin(m.duration);
   if (net.legacy)
     $("tip").textContent = "旧版ホストのため、旧版のダメージ判定を使用します。";
-  paused = true;
-  $("s-pause").classList.remove("hide");
+  enableFreeLook();
 }
 function showEnd() {
   if (state === "end") return;
@@ -2882,6 +2884,7 @@ function resumeMatch() {
     enableFreeLook();
   }
 }
+let needsOnlineLock = false;
 let freeLook = false, aimHeld = false, lastManualLook = -Infinity;
 addEventListener("mousemove", (e) => {
   if (
@@ -2900,6 +2903,11 @@ addEventListener("mousemove", (e) => {
   }
 });
 addEventListener("mousedown", (e) => {
+  if (needsOnlineLock && e.target === cv && state === "play" && !paused) {
+    needsOnlineLock = false;
+    resumeMatch();
+    return;
+  }
   if (
     paused ||
     state !== "play" ||
@@ -2948,13 +2956,23 @@ addEventListener("keydown", (e) => {
     doAbil();
     return;
   }
+  if (net.client && /^Key[WASD]$/.test(e.code)) inT = 0;
   if (e.code === "Space") {
     e.preventDefault();
+    if (P.team === "D" && P.dance) {
+      rhythmInput(2);
+      return;
+    }
     if (intro <= 0 && jump(P) && net.client) net.conn.send({ t: "jump" });
     return;
   }
   if (P.team === "D") {
     if (P.act > 0) return;
+    if ((e.code === "ShiftLeft" || e.code === "ShiftRight") && P.dance === 4) {
+      e.preventDefault();
+      rhythmInput(3);
+      return;
+    }
     if (e.code === "KeyV") {
       const dance = P.kit.dances[0];
       if (net.client) net.conn.send({ t: "super", dance });
@@ -2968,7 +2986,10 @@ addEventListener("keydown", (e) => {
     if (net.client) net.conn.send({ t: "r" });
   }
 });
-addEventListener("keyup", (e) => (keys[e.code] = 0));
+addEventListener("keyup", (e) => {
+  keys[e.code] = 0;
+  if (net.client && /^Key[WASD]$/.test(e.code)) inT = 0;
+});
 
 const SK = [
   "x",
@@ -3022,6 +3043,7 @@ function sendSnap() {
       t: "S",
       ts: Math.round(performance.now()),
       rt: Math.round(roundT * 10) / 10,
+      intro: Math.max(0,Math.round(intro * 100) / 100),
       e: ents.map((e) =>
         SK.map((k) => {
           const v = e[k];
@@ -3040,9 +3062,17 @@ function sendSnap() {
 }
 function applySnap(m) {
   roundT = m.rt;
+  if (Number.isFinite(m.intro)) intro = Math.max(0,m.intro);
   let transit = 0;
   if (m.ts != null) {
-    const d = performance.now() - m.ts;
+    const received = performance.now();
+    const d = received - m.ts;
+    if (net.lastSnap != null && m.ts > net.lastSnap) {
+      const deviation = Math.abs((received - net.lastArrival) - (m.ts - net.lastSnap));
+      net.jitter = (net.jitter || 0) * .88 + Math.min(deviation,120) * .12;
+    }
+    net.lastSnap = m.ts;
+    net.lastArrival = received;
     net.off = net.off == null ? d : net.off + (d - net.off) * 0.02;
     transit = clamp((d - net.off) / 1000, 0, 0.25);
   }
@@ -3248,7 +3278,7 @@ function danceHit(b, d, from) {
     struck = shotRay.intersectObjects(parts, false)[0]?.object;
     // Count grazes within the visible projectile as body hits.
     if (!struck) {
-      const skim = .055;
+      const skim = .082;
       shotSide.set(-direction.z,0,direction.x).normalize();
       shotUp.crossVectors(direction,shotSide).normalize();
       for (const axis of [shotSide,shotUp]) {
@@ -3312,7 +3342,7 @@ function clientTick(dt) {
     if (e.fresh && !(e === P && ctl)) {
       const b = e.buf;
       if (e !== P && b && b.length > 1 && net.off != null) {
-        const rt = performance.now() - 130;
+        const rt = performance.now() - clamp(78 + (net.jitter || 0) * 2,78,145);
         let j = b.length - 1;
         while (j > 0 && b[j].t > rt) j--;
         const a = b[j],
@@ -3324,7 +3354,7 @@ function clientTick(dt) {
           tz = a.z + (c.z - a.z) * u;
         } else if (!c && j > 0) {
           const p = b[j - 1],
-            f = Math.min(rt - a.t, 150) / (a.t - p.t || 1);
+            f = clamp(rt - a.t,0,65) / (a.t - p.t || 1);
           tx = a.x + (a.x - p.x) * f;
           tz = a.z + (a.z - p.z) * f;
         } else {
@@ -3334,7 +3364,7 @@ function clientTick(dt) {
         const ks = Math.min(1, dt * 30);
         const x = e.x + (tx - e.x) * ks, z = e.z + (tz - e.z) * ks;
         if (positionClear(x,e.y,z)) { e.x = x; e.z = z; }
-        else if (positionClear(e.tx,e.y,e.tz)) { e.x = e.tx; e.z = e.tz; }
+        else if ((!positionClear(e.x,e.y,e.z) || Math.hypot(e.tx-e.x,e.tz-e.z) > 1.5) && positionClear(e.tx,e.y,e.tz)) { e.x = e.tx; e.z = e.tz; }
       } else {
         e.x += (e.tx - e.x) * k;
         e.z += (e.tz - e.z) * k;
@@ -3451,7 +3481,7 @@ function loop(now) {
     if (net.host && P && (state === "play" || state === "ending")) {
       snT -= dt;
       if (snT <= 0) {
-        snT = 0.066;
+        snT = 0.05;
         sendSnap();
       }
     }

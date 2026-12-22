@@ -44,6 +44,7 @@ function validHostPacket(v) {
   if (v.t === "S")
     return (
       finite(v.rt) &&
+      (v.intro == null || (finite(v.intro) && v.intro >= 0 && v.intro <= 2)) &&
       finite(v.ts) &&
       list(
         v.e,

@@ -40,6 +40,9 @@ function disconnectMatch() {
     conn: null,
     conns: [],
     off: null,
+    jitter: 0,
+    lastSnap: null,
+    lastArrival: null,
     sq: 0,
   });
 }
@@ -265,7 +268,7 @@ async function joinMatch(name) {
         e.stun <= 0 && e.act <= 0 && Number.isSafeInteger(v.seq) &&
         v.seq > (e.lastSeq || 0) && [1, 2].includes(v.quality) &&
         Number.isSafeInteger(v.combo) && v.combo > 0 && e.danceT >= 0.25 &&
-        e.t - (e.lastBeat ?? -10) >= CFG.dances[e.dance].beat * 0.6) {
+        e.t - (e.lastBeat ?? -10) >= rhythmInterval(e.dance) * 0.6) {
       e.combo = Math.min(v.combo, 999);
       e.lastSeq = v.seq;
       e.lastBeat = e.t;

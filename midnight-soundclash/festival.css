@@ -539,3 +539,8 @@
 .room-rules { display:flex; flex-wrap:wrap; gap:10px; margin:4px 0 8px; }
 .room-rules label { display:flex; align-items:center; gap:.3em; }
 .room-rules select:disabled { opacity:.8; }
+
+#pause-audio { max-width:min(90vw,420px); background:#252822; padding:.5em .8em; }
+#pause-audio summary {cursor:pointer;}
+#pause-audio label {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:.4em 0;}
+#pause-audio input {accent-color:#d9e65a;}
