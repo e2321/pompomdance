@@ -508,3 +508,4 @@
 
 #sheet .card-photo { position: relative; }
 .dance-preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dance-preview { pointer-events: none; }
