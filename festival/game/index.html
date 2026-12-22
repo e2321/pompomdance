@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dance or Die: Midnight Soundclash</title>
+    <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="festival.css"></head>
+  <body>
+    <button id="sound">♪ SOUND ON</button>
+    <canvas id="c"></canvas>
+    <div id="psy"></div>
+    <div id="hit"></div>
+    <div id="hud" class="hide">
+      <div id="signal"></div>
+      <div id="feedback"></div><div id="dance-callout" class="hide" aria-live="polite"></div><div id="showtime" class="hide" aria-live="polite"></div>
+      <div id="cross"></div>
+      <div id="super-gauge" role="progressbar" aria-label="Super Dance" aria-valuemin="0" aria-valuemax="100" hidden>
+        <div><strong id="super-value">0%</strong><small>SUPER</small></div>
+      </div>
+      <div id="reload" hidden>
+        <span id="reload-label"></span>
+        <progress id="reload-progress" max="1" aria-labelledby="reload-label"></progress>
+      </div>
+      <div id="tm"></div>
+      <div id="ally"></div>
+      <div id="foe"></div>
+      <div id="me"></div>
+      <div id="msg"></div>
+      <canvas id="mm" width="150" height="150"></canvas
+      ><canvas id="rc" width="560" height="100"></canvas>
+    </div>
+
+    <div id="s-mode" class="scr">
+      <section>
+        <div class="tag">MIDNIGHT SOUNDCLASH</div>
+        <h1>DANCE OR DIE</h1>
+        <nav id="modes"></nav><div id="extras"></div></section>
+      <img src="poster.svg" alt="レコードの前で踊るウサギと黒猫" />
+    </div>
+    <div id="desk" class="scr hide"><main id="sheet"></main></div>
+<div id="s-role" hidden></div><div id="s-net" hidden></div><div id="s-lobby" hidden></div>
+<div id="s-pause" class="scr hide">
+      <h2>BREAK</h2>
+      <p id="tip"></p>
+      <button class="btn" id="resume">プレイに戻る</button
+      ><button class="btn" id="quit">タイトルへ</button>
+    </div>
+    <div id="s-end" class="scr hide">
+      <h1 id="e-t"></h1>
+      <p id="e-s"></p>
+      <div id="stats"></div>
+      <div class="row">
+        <button class="btn" id="b-again">もう一度</button
+        ><button class="btn" id="b-title">タイトルへ</button>
+      </div>
+    </div>
+    <script src="vendor/three.js"></script>
+    <script src="vendor/Reflector.js"></script>
+    <script src="platform.js"></script><script src="config.js"></script>
+    <script src="dancer.js"></script>
+    <script src="music-data.js"></script><script src="soundscape.js"></script><script src="ladder.js"></script><script src="showtime.js"></script><script src="game.js"></script>
+  <script src="hall.js"></script><script src="wet-floor.js"></script><script src="quality.js"></script><script src="festival.js"></script><script src="protocol.js"></script><script src="online.js"></script><script>bootFestival()</script></body>
+</html>
