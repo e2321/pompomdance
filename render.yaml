@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: midnight-soundclash-match
+    runtime: node
+    plan: free
+    buildCommand: node --check server/server.cjs
+    startCommand: node server/server.cjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: ALLOWED_ORIGINS
+        value: https://e2321.github.io
+      - key: NODE_VERSION
+        value: 22.22.0
