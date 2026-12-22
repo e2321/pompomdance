@@ -18,7 +18,7 @@ Open `index.html` in a desktop browser, or serve this folder over HTTP. For exam
 
 ## Hosting and multiplayer
 
-The static build works from a GitHub Pages branch root with no build step. CPU matches, the ladder and browser-local saves are available on a static host. Random and private online matches require a separately hosted compatible WebSocket match server. For HTTPS hosting, set `window.DOD_MATCH_URL` in `config.js` to a public `wss://` endpoint and allow the site origin on the server. No multiplayer endpoint is configured in this preview.
+The static build works from a GitHub Pages branch root with no build step. CPU matches, the ladder and browser-local saves are available on a static host. Random and private online matches require a separately hosted compatible WebSocket match server. For HTTPS hosting, set `window.DOD_MATCH_URL` in `config.js` to a public `wss://` endpoint and allow the site origin on the server. The published GitHub Pages build connects to a free Render match service. An inactive server may take about a minute to wake up.
 
 ## Assets and previous version
 

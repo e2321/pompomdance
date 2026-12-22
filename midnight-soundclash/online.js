@@ -1,4 +1,5 @@
 let socket = null,
+  matchConnect = null,
   roomReported = false,
   invitedName = "";
 function invitation(params) {
@@ -21,6 +22,8 @@ function portalRoom(roomId, joinable, quick) {
   } catch {}
 }
 function disconnectMatch() {
+  matchConnect?.abort();
+  matchConnect = null;
   if (sdk && roomReported) {
     sdk.game.hideInviteButton();
     sdk.game.leftRoom();
@@ -61,7 +64,7 @@ function onlineMenu() {
   btn(s, tr("参加する", "Join"), () => joinMatch(field.value));
   back(s);
 }
-function joinMatch(name) {
+async function joinMatch(name) {
   disconnectMatch();
   const endpoint =
     window.DOD_MATCH_URL ||
@@ -81,8 +84,29 @@ function joinMatch(name) {
         "The operator must configure the match server.",
       ),
     );
-  const s = desk(tr("接続中", "Connecting"));
+  const remote = endpoint.startsWith("wss://");
+  const s = desk(tr("接続中", "Connecting"), remote
+    ? tr("サーバーが休止中の場合、起動まで1分ほどかかります。", "A sleeping match server may take about a minute to start.")
+    : "");
   back(s);
+  if (remote) {
+    const controller = new AbortController();
+    matchConnect = controller;
+    const timeout = setTimeout(() => controller.abort(), 90000);
+    try {
+      const health = new URL("/healthz", endpoint);
+      health.protocol = "https:";
+      await fetch(health, { mode: "no-cors", cache: "no-store", signal: controller.signal });
+    } catch {
+      if (matchConnect === controller)
+        failure(tr("対戦サーバーの起動を待ってから、もう一度お試しください。", "Wait for the match server to start, then try again."));
+      return;
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (matchConnect !== controller) return;
+    matchConnect = null;
+  }
   let id, ws;
   try {
     ws = new WebSocket(endpoint);
