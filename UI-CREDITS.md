@@ -1,0 +1,1 @@
+The eight still-*.jpg images are captures of this project’s own game renderer and existing characters, under the same rights as the game. No external photographic assets were added. Frames 1–5 are the corresponding dance IDs. Frames 6–8 are the CPU, multiplayer and ladder banners. Equipment uses the existing catalog.jpg.
