@@ -78,12 +78,14 @@ function lobby(room) {
     players: roster(room),
     remaining: Math.max(0, Math.ceil((room.end - Date.now()) / 1000)),
     quick: room.quick,
+    size: room.size,
+    map: room.map,
   });
 }
 function start(room) {
   if (!room || room.playing || !room.players.length) return;
   room.playing = true;
-  broadcast(room, { op: "start", players: roster(room) });
+  broadcast(room, { op: "start", players: roster(room), size: room.size, map: room.map });
 }
 function remove(ws) {
   const room = ws.room;
@@ -105,7 +107,7 @@ function remove(ws) {
   else lobby(room);
 }
 function allowedLoadout(m, version) {
-  const danceCount = version === 4 ? (m.team === "D" ? 1 : 0) : 2;
+  const danceCount = version >= 4 ? (m.team === "D" ? 1 : 0) : 2;
   return (
     ["D", "K"].includes(m.team) &&
     Number.isInteger(m.skin) &&
@@ -114,13 +116,13 @@ function allowedLoadout(m, version) {
     Array.isArray(m.dances) &&
     m.dances.length === danceCount &&
     new Set(m.dances).size === danceCount &&
-    m.dances.every((i) => [1, 2, 3, 4, 5].includes(i)) &&
+    m.dances.every((i) => (version === 5 ? [1,2,4,5] : [1,2,3,4,5]).includes(i)) &&
     [0, 1, 2, 3, 4].includes(m.gear)
   );
 }
 function enter(ws, m) {
   const version = m.version ?? 1;
-  if (![1, 2, 3, 4].includes(version)) return send(ws, { op: "error", reason: "version" });
+  if (![1, 2, 3, 4, 5].includes(version)) return send(ws, { op: "error", reason: "version" });
   if (ws.room || !allowedLoadout(m, version) || !["quick", "private"].includes(m.mode))
     return;
   const quick = m.mode === "quick",
@@ -130,11 +132,13 @@ function enter(ws, m) {
       .toLowerCase();
   if (!quick && !/^[\p{L}\p{N} _-]{1,24}$/u.test(name))
     return send(ws, { op: "error", reason: "name" });
+  const size = version === 5 && [1,2,3].includes(m.size) ? m.size : 2;
+  const map = version === 5 && ["facility","park","random"].includes(m.map) ? m.map : "facility";
   const space = (r) =>
     !r.playing &&
-    r.players.length < 4 &&
-    r.players.filter((p) => p.loadout.team === m.team).length < 2;
-  const candidates = [...rooms.values()].filter((r) => r.quick && r.version === version && space(r));
+    r.players.length < r.size * 2 &&
+    r.players.filter((p) => p.loadout.team === m.team).length < r.size;
+  const candidates = [...rooms.values()].filter((r) => r.quick && r.version === version && r.size === size && r.map === map && space(r));
   let room = quick
     ? candidates[Math.floor(Math.random() * candidates.length)]
     : rooms.get("p/" + version + "/" + name);
@@ -143,6 +147,8 @@ function enter(ws, m) {
     room = {
       key: quick ? "q/" + ws.id : "p/" + version + "/" + name,
       version,
+      size,
+      map,
       quick,
       end: Date.now() + 20000,
       players: [],
@@ -154,13 +160,13 @@ function enter(ws, m) {
   ws.room = room;
   room.players.push(ws);
   lobby(room);
-  if (quick && room.players.length === 4) start(room);
+  if (quick && room.players.length === room.size * 2) start(room);
 }
 wss.on("connection", (ws) => {
   ws.id = nextId++;
   ws.alive = true;
   ws.on("pong", () => (ws.alive = true));
-  send(ws, { op: "id", id: ws.id, version: 2, musicVersion: 3, matchVersion: 4 });
+  send(ws, { op: "id", id: ws.id, version: 2, musicVersion: 3, matchVersion: 4, matchVersions: [4,5] });
   let count = 0,
     epoch = Date.now();
   ws.on("message", (raw) => {
