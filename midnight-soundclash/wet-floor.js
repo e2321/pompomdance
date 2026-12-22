@@ -62,6 +62,8 @@ let lastReflection = -Infinity;
 const oldClear = new THREE.Color();
 function renderHall(now) {
   for (const it of items) it.m.visible = canSeePickup(it);
+  wetPlane.visible = arena === "facility";
+  if (arena === "park") { R.render(scene,cam); return; }
   const minInterval = renderScale < 0.78 ? 118 : 48;
   if (now - lastReflection >= minInterval) {
     lastReflection = now;
@@ -86,7 +88,7 @@ function renderHall(now) {
       )
         continue;
       actor.mesh.updateMatrixWorld(true);
-      const guestVisible = actor.mesh.userData.guest?.root.visible;
+      const guestVisible = !!actor.mesh.userData.human;
       actor.mesh.traverseVisible((source) => {
         if (!source.isMesh) return;
         if (guestVisible && !source.userData.reflectionShape) return;

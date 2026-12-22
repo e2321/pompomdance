@@ -1,9 +1,9 @@
 // オリジナルのダンサー。胴・頭・衣服は楕円断面の輪郭から作る。
-function makeGuest() {
+function makeHuman(color, killer) {
   const V = THREE.Vector3,
     root = new THREE.Group();
-  const cotton = 0x62696a,
-    denim = 0x282d31,
+  const cotton = killer ? 0x25262b : color || 0x62696a,
+    denim = killer ? 0x202227 : 0x282d31,
     sole = 0xc0bbb0,
     skin = 0xb57e62,
     hair = 0x251a1c,
@@ -243,6 +243,13 @@ function makeGuest() {
       s * 0.66;
     limbs.push({ s, thigh, shin, knee, shoe, sleeve, cuff, elbow, hand });
   }
+  if (killer) {
+    mesh(torso,new THREE.PlaneGeometry(.21,.36),0xf0efdf,0,.423,-.149);
+    mesh(torso,new THREE.PlaneGeometry(.052,.27),0x15171b,0,.407,-.152);
+    for (const side of [-1,1])
+      oval(head,0x0e1015,side*.064,.161,-.133,.065,.035,.019);
+    oval(head,0x0e1015,0,.164,-.147,.028,.009,.009);
+  }
   const up = new V(0, 1, 0),
     axis = new V();
   const hip = new V(),
@@ -349,5 +356,62 @@ function makeGuest() {
       hand.rotation.set(-0.13, 0.28 * s, s * (-0.25 - 0.84 * high));
     }
   }
-  return { root, dance, head };
+  let travel = 0, stride = 0, landing = 0, wasGrounded = true;
+  function motion(e, dt) {
+    const moved = Math.hypot(e.sx - (e.poseX ?? e.sx), e.sz - (e.poseZ ?? e.sz));
+    e.poseX = e.sx;
+    e.poseZ = e.sz;
+    if (e.dance === 1) {
+      dance(1.5 * Math.PI * (danceAudioTime(e) - danceClips[1].beatOrigin) / CFG.dances[1].beat);
+      return;
+    }
+    const c = e.dance ? phase(e) : 0;
+    const moving = !e.dance && moved > .001 && moved < .9;
+    const blend = 1 - Math.exp(-dt * 12);
+    stride += ((moving ? Math.min(.48, moved / Math.max(dt,.016) * .083) : 0) - stride) * blend;
+    if (moving) travel += moved * 5.6;
+    if (e.grounded && !wasGrounded) landing = 1;
+    wasGrounded = e.grounded;
+    landing = Math.max(0,landing - dt * 5);
+    const breaking = e.dance === 4, glide = e.dance === 5, kemusan = e.dance === 2;
+    const height = breaking ? .55 : .96 - .1 * landing + (moving ? .032 * Math.abs(Math.sin(travel)) : .01 * Math.sin(tm * 2));
+    torso.position.lerp(hip.set(kemusan ? .09 * Math.sin(c) : 0,height,0),blend);
+    const tilt = breaking ? -.7 : kemusan ? -.09 * Math.cos(c) : stride * .22;
+    torso.rotation.x += (tilt - torso.rotation.x) * blend;
+    torso.rotation.y = kemusan ? .25 * Math.sin(c) : .1 * stride * Math.cos(travel);
+    torso.rotation.z = kemusan ? .19 * Math.cos(c) : -.08 * stride * Math.sin(travel);
+    head.rotation.set(breaking ? .2 : -.06,kemusan ? -.18 * Math.sin(c) : 0,-torso.rotation.z * .6);
+    for (const {s,thigh,shin,knee,shoe,sleeve,cuff,elbow,hand} of limbs) {
+      const step = Math.sin(travel) * s, beat = Math.sin(c) * s;
+      const lift = !e.grounded ? .17 + s * .05 : breaking ? .16 + .2 * Math.max(0,beat) :
+        kemusan || glide ? .13 * Math.max(0,beat) : Math.max(0,step) * stride * .42;
+      hip.set(s * .108 + torso.position.x,torso.position.y - .046,0);
+      ankle.set(s * (breaking ? .4 : kemusan ? .18 : .116),.085 + lift,
+        breaking ? -.34 * beat : kemusan || glide ? .28 * Math.cos(c) * s : step * stride);
+      kneeAxis.subVectors(ankle,hip).normalize();
+      const distance = Math.min(.949, hip.distanceTo(ankle));
+      const along = (.48 ** 2 - .47 ** 2 + distance ** 2) / Math.max(.04,2 * distance);
+      kneeDirection.set(0,0,-1).addScaledVector(kneeAxis,kneeAxis.z).normalize();
+      mid.copy(hip).addScaledVector(kneeAxis,along)
+        .addScaledVector(kneeDirection,Math.sqrt(Math.max(0,.48 ** 2 - along ** 2)));
+      knee.position.copy(mid);
+      span(thigh,mid,hip);
+      span(shin,ankle,mid);
+      shoe.position.copy(ankle);
+      shoe.rotation.set(lift * .45,-s * .12,0);
+      shoulder.set(s * .222,.48,0);
+      const swing = breaking ? .25 * beat : kemusan ? .28 * Math.cos(c) : step * stride * .7;
+      joint.set(s * (breaking || kemusan ? .39 : .25),breaking ? .22 : .21,swing);
+      wrist.set(killer && !e.dance ? s * .15 : s * (kemusan ? .48 : .27),
+        killer && !e.dance ? .36 : breaking ? .02 : kemusan ? .27 + .12 * beat : -.02,
+        killer && !e.dance ? -.45 : swing * 1.4);
+      elbow.position.copy(joint);
+      elbow.scale.set(.066,.071,.067);
+      span(sleeve,joint,shoulder);
+      span(cuff,wrist,joint);
+      hand.position.copy(wrist);
+      hand.rotation.set(-swing,0,-s * .12);
+    }
+  }
+  return {root,motion,head,shirt:mats.get(cotton)};
 }

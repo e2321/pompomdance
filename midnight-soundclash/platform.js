@@ -8,6 +8,7 @@ const fresh = () => ({
   sensitivity: sensitivityLevels[1],
   danceSensitivity: sensitivityLevels[1] / 2,
   mute: false,
+  tutorialDone: false,
   music: 0.64,
   effects: 0.72,
   escapeUnlocked: 1,
@@ -28,6 +29,7 @@ function readProfile(raw) {
     const data = JSON.parse(raw);
     if (!data || typeof data !== "object") return;
     const next = fresh();
+    next.tutorialDone = data.tutorialDone === true;
     if (["ja", "en"].includes(data.lang)) next.lang = data.lang;
     if (sensitivityLevels.includes(data.sensitivity))
       next.sensitivity = data.sensitivity;

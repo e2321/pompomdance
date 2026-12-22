@@ -92,7 +92,10 @@ function autoKit(team) {
 }
 function equip(e, k) {
   e.kit = k || autoKit(e.team);
-  if (colors[e.kit.skin]) e.mesh.userData.m.color.setHex(colors[e.kit.skin]);
+  if (colors[e.kit.skin]) {
+    if (e.team === "K") e.mesh.userData.m.color.setHex(0x222327).lerp(new THREE.Color(colors[e.kit.skin]), .14);
+    else e.mesh.userData.m.color.setHex(colors[e.kit.skin]);
+  }
 }
 const words = {
   "キラー全員が踊り出した!": "Every killer lost their mind!",
@@ -232,6 +235,7 @@ function home() {
     home();
   });
   btn(x, tr("設定", "Settings"), settings);
+  btn(x, tr("チュートリアル", "Tutorial"), tutorialInvite);
   $("resume").textContent = tr("再開", "Resume");
   $("quit").textContent = $("b-title").textContent = tr("タイトル", "Title");
 }
@@ -349,12 +353,40 @@ function shop() {
 }
 function chooseRole(mode) {
   matchMode = mode;
+  Object.assign(matchOptions, {map:"facility",size:2});
   const s = desk(tr("ロール選択", "Choose a role"));
   const grid = menuChoices(s);
   menuCard(grid, tr("ダンサー", "Dancer"), tr("視界内で拍を刻む", "Strike a beat in sight"),
     () => mode === "ladder" ? cpuLadderMenu("D") : draft("D"));
   menuCard(grid, tr("キラー", "Killer"), tr("視線を切り狙い撃つ", "Break sight and aim"),
     () => mode === "ladder" ? cpuLadderMenu("K") : draft("K"));
+  if (mode !== "ladder") {
+    const roster = document.createElement("label");
+    const selector = document.createElement("select");
+    roster.textContent = tr("対戦人数", "Team size");
+    [1,2,3].forEach(size => selector.add(new Option(size + "v" + size, size, false, size === 2)));
+    selector.onchange = () => matchOptions.size = Number(selector.value);
+    roster.append(selector);
+    s.append(roster);
+    const mapChoices = menuChoices(s);
+    mapChoices.classList.add("arena-choices");
+    for (const [id, title, caption] of [
+      ["facility",tr("廃施設","Facility"),tr("屋内","Indoor")],
+      ["park","PARK",tr("夕暮れの屋外会場","Outdoor evening venue")],
+      ["random",tr("ランダム","Random"),""],
+    ]) {
+      const card = btn(mapChoices,"",() => {
+        matchOptions.map = id;
+        for (const button of mapChoices.children)
+          button.setAttribute("aria-pressed", String(button === card));
+      });
+      const photo = document.createElement("span");
+      photo.className = id === "random" ? "menu-placeholder" : "mode-photo arena-photo";
+      if (id !== "random") photo.style.backgroundImage = "url(arena-" + id + ".jpg)";
+      buildChoiceCard(card,photo,title,caption,"");
+      card.setAttribute("aria-pressed",String(id === matchOptions.map));
+    }
+  }
   back(s);
 }
 function draft(team, previousIds, selected = []) {
@@ -508,6 +540,7 @@ async function bootFestival() {
     $("sound").textContent = muted ? "♪ OFF" : "♪ ON";
   };
   home();
+  if (!profile.tutorialDone && !sdk?.game.inviteParams?.roomName && !sdk?.game.isInstantMultiplayer) tutorialInvite();
   if (sdk) {
     sdk.game.addJoinRoomListener(invitation);
     if (sdk.game.inviteParams?.roomName) invitation(sdk.game.inviteParams);

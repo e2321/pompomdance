@@ -529,3 +529,9 @@
 #super-value { font-size:clamp(14px,2.5vw,23px); }
 
 #cross.aiming { border-color:#f3edcf; scale:.66; }
+
+.menu-choices.arena-choices {grid-template-columns:repeat(3,minmax(0,1fr))}
+#sheet .arena-choices .arena-photo {aspect-ratio:2.3;background-size:cover}
+.arena-choices .menu-placeholder {display:block;aspect-ratio:2.3;background:#383d33}
+
+#lesson {position:absolute;z-index:4;top:14%;left:50%;transform:translateX(-50%);width:max-content;max-width:86vw;padding:10px 16px;background:#20231f;color:#f2eee3;border-left:4px solid #d9e65a;text-align:center}

@@ -14,6 +14,8 @@ const shadeMaterial = new THREE.MeshBasicMaterial({
   transparent: true,
   depthWrite: false,
 });
+const facilityLightSpills = new THREE.Group();
+scene.add(facilityLightSpills);
 // Light spill is baked into a few floor decals. Characters still use world lighting.
 for (const [x, z, color] of [
   [-23, -24, 0xe1dac4],
@@ -43,7 +45,7 @@ for (const [x, z, color] of [
   spill.material.map = new THREE.CanvasTexture(canvas);
   spill.rotation.x = -Math.PI / 2;
   spill.position.set(x, 0.009, z);
-  scene.add(spill);
+  facilityLightSpills.add(spill);
 }
 function contactShadow(e, venue = scene) {
   if (!e.shadow) {

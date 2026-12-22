@@ -107,7 +107,7 @@ async function joinMatch(name) {
     if (matchConnect !== controller) return;
     matchConnect = null;
   }
-  let id, ws;
+  let id, ws, version;
   try {
     ws = new WebSocket(endpoint);
   } catch {
@@ -128,10 +128,11 @@ async function joinMatch(name) {
     if (socket !== ws) return;
     const m = JSON.parse(ev.data);
     if (m.op === "id") {
-      if (m.matchVersion !== 4)
+      version = m.matchVersions?.includes(5) ? 5 : m.matchVersion;
+      if (![4,5].includes(version) || (version === 4 && (matchOptions.size !== 2 || matchOptions.map !== "facility")))
         return failure(tr("対戦サーバーを更新してください。", "The match server needs an update."));
       id = m.id;
-      send({ op: "enter", mode: matchMode, name, version: 4, ...chosenKit });
+      send({ op: "enter", mode: matchMode, name, version, ...matchOptions, ...chosenKit });
     }
     if (m.op === "error" || m.op === "closed") {
       if (P) toTitle();
@@ -145,11 +146,11 @@ async function joinMatch(name) {
       );
     }
     if (m.op === "lobby") {
-      if (!m.quick) portalRoom(name, m.players.length < 4, false);
+      if (!m.quick) portalRoom(name, m.players.length < (m.size || 2) * 2, false);
       const room = desk(
         m.quick ? tr("ランダムマッチ", "Random match") : name,
         m.players.length +
-          " / 4　" +
+          " / " + (m.size || 2) * 2 + "　" +
           (m.quick ? 20 - m.remaining + "s / 20s" : ""),
       );
       if (!m.quick && m.players[0].id === id)
@@ -182,7 +183,7 @@ async function joinMatch(name) {
           if (conn) net.conns.push(conn);
           return { team: p.team, kit: p, name: p.team + " " + (i + 1), conn };
         });
-        startGame(null, hs, true);
+        startGame(null, hs, true, {map:m.map || "facility",size:m.size || 2});
       }
     }
     if (m.op === "left") {
@@ -197,7 +198,7 @@ async function joinMatch(name) {
     const v = m.data;
     if (net.client) {
       if (!validHostPacket(v)) return;
-      if (v.t === "start" && Array.isArray(v.kits) && v.kits.length === 4)
+      if (v.t === "start")
         netStart(v);
       else if (P && v.t === "S" && v.e.length === ents.length) {
         applySnap(v);

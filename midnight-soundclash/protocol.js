@@ -11,16 +11,18 @@ function validHostPacket(v) {
     [0, 1, 2, 3, 4].includes(k.gear) &&
     tuple(k.dances, k.team === "D" ? 1 : 0) &&
     k.dances.every((n) => [1, 2, 4, 5].includes(n));
-  if (v.t === "start")
+  if (v.t === "start") {
+    const size = v.size ?? 2;
+    if (![1,2,3].includes(size) || (v.arena != null && !MAP_IDS.includes(v.arena))) return false;
     return (
       !P &&
       Number.isInteger(v.you) &&
       v.you >= 0 &&
-      v.you < 4 &&
+      v.you < size * 2 &&
       v.keep === null &&
-      list(v.names, 4, (s) => typeof s === "string" && s.length < 60) &&
-      list(v.kits, 4, kit) &&
-      v.kits.length === 4 &&
+      list(v.names, size * 2, (s) => typeof s === "string" && s.length < 60) &&
+      list(v.kits, size * 2, kit) &&
+      v.kits.length === size * 2 &&
       list(
         v.map,
         128,
@@ -37,13 +39,14 @@ function validHostPacket(v) {
           ["heal", "radar", "wakame", "glasses", "energy"].includes(b[2]),
       )
     );
+  }
   if (v.t === "S")
     return (
       finite(v.rt) &&
       finite(v.ts) &&
       list(
         v.e,
-        4,
+        6,
         (a) =>
           Array.isArray(a) &&
           a.length === SK.length &&

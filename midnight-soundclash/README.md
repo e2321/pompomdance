@@ -1,6 +1,6 @@
 # Dance or Die: Midnight Soundclash
 
-A browser rhythm-action game. Dancers land beats to drain the killer’s sanity. Killers break line of sight and try to stop the dancers. The game includes solo CPU matches and a CPU ladder.
+A browser rhythm-action game. Dancers land beats to drain the killer’s sanity. Killers break line of sight and try to stop the dancers. The game includes 1v1, 2v2, and 3v3 CPU and online matches, a CPU ladder, a guided tutorial, and two maps: Facility and PARK.
 
 ## Play
 
@@ -22,4 +22,4 @@ The static build works from a GitHub Pages branch root with no build step. CPU m
 
 ## Assets and previous version
 
-See [music credits](MUSIC-LICENSES.md), [UI image credits](UI-CREDITS.md), [venue artwork](VENUE-CREDITS.md), and [Third-party licenses](vendor/NOTICES.txt). The previous upstream release is preserved as `archive/upstream-3809c6c.zip`. The original upstream commit is `3809c6c749981cbdb6e168b2cfc73db3ef084e9a`.
+See [music credits](MUSIC-LICENSES.md), [UI image credits](UI-CREDITS.md), [venue artwork](VENUE-CREDITS.md), [PARK and character credits](PARK-CREDITS.md), and [Third-party licenses](vendor/NOTICES.txt). The previous upstream release is preserved as `archive/upstream-3809c6c.zip`. The original upstream commit is `3809c6c749981cbdb6e168b2cfc73db3ef084e9a`.

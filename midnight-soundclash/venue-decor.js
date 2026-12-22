@@ -133,7 +133,7 @@ function makeVenueAtlas() {
 }
 
 let venueDecalMaterial;
-function dressVenue(group, boxes, perimeter) {
+function dressVenue(group, boxes, perimeter, park = false) {
   venueDecalMaterial ||= new THREE.MeshBasicMaterial({
     map: makeVenueAtlas(), transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -1, opacity: .92,
@@ -148,7 +148,12 @@ function dressVenue(group, boxes, perimeter) {
       uv.push(left + a * 508 / 1024, top - (1-b) * 252 / 1024);
     }
   }
-  if (perimeter) {
+  if (park) {
+    decal(0, 0, .022, -.05, 0, 6.2, 2.8, true);
+    decal(2, .85, .54, -7.488, 0, 1.7, .83);
+    decal(4, -1.3, .55, -7.488, 0, 2.0, .74);
+    decal(5, 11.594, .95, 4.4, -Math.PI/2, 3.2, 1.25);
+  } else if (perimeter) {
     decal(0, 0, .022, -8, 0, 5.8, 2.9, true);
     decal(5, 0, .022, 8, Math.PI, 5.1, 2.55, true);
     decal(0, -14, 2.7, -34.985, 0, 8.4, 3);

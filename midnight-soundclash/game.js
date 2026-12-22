@@ -292,6 +292,11 @@ const hallLampHeight = 7.825;
 
 function genMap() {
   rndG.clear();
+  if (arena === "park") {
+    buildPark();
+    genCover();
+    return;
+  }
   for (let i = boxes.length - 1; i >= 0; i--)
     if (!boxes[i].wall) boxes.splice(i, 1);
   for (const side of [-1, 1]) {
@@ -512,10 +517,11 @@ function addItem(px, pz, kind) {
 function placeItems() {
   itemG.clear();
   items = [];
+  const spread = arenaLimit / 34;
   const pair = (kind, n) => {
     for (let i = 0, t = 0; i < n && t++ < 200;) {
-      const x = (Math.random() * 2 - 1) * 30,
-        z = (Math.random() * 2 - 1) * 24;
+      const x = (Math.random() * 2 - 1) * 30 * spread,
+        z = (Math.random() * 2 - 1) * 24 * spread;
       if (!free(x, z, 1.8) || (kind === "energy" && items.some(it => Math.min(Math.hypot(it.x - x, it.z - z), Math.hypot(it.x + x, it.z + z)) < 2))) continue;
       i++;
       let model = kind;
@@ -527,9 +533,9 @@ function placeItems() {
       addItem(-x, -z, model);
     }
   };
-  pair("heal", CFG.healPairs);
-  pair("blind", CFG.blindPairs);
-  pair("energy", 2);
+  pair("heal", Math.max(1, CFG.healPairs + teamSize - 2));
+  pair("blind", Math.max(1, CFG.blindPairs + teamSize - 2));
+  pair("energy", teamSize);
 }
 function pick(e, it) {
   let n,
@@ -621,8 +627,8 @@ function moveE(e, dx, dz) {
   const parts = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2));
   for (let i = 0; i < parts; i++) {
     for (const [mx, mz] of [[dx / parts, 0], [0, dz / parts]]) {
-      const x = clamp(e.x + mx, -34, 34);
-      const z = clamp(e.z + mz, -34, 34);
+      const x = clamp(e.x + mx, -arenaLimit, arenaLimit);
+      const z = clamp(e.z + mz, -arenaLimit, arenaLimit);
       const limit = e.y + (e.grounded ? CFG.stepHeight : 0) + 0.001;
       if (boxes.some((b) => b.h > limit && boxDist(x, z, b) < RAD)) continue;
       e.x = x;
@@ -735,100 +741,12 @@ function block(parent, material, x, y, z, w, h, d) {
   parent.add(mesh);
   return mesh;
 }
-function makeChar(col, killer) {
-  const g = new THREE.Group(),
-    ink = 0x151323,
-    accent = killer ? 0x638887 : col || 0x946f78,
-    white = 0xfff4dc;
-  const m = new THREE.MeshLambertMaterial({ color: accent, emissive: 0 });
-  block(g, m, 0, 1, 0, 0.73, 0.72, 0.46);
-  block(g, ink, 0, 0.69, 0, 0.66, 0.21, 0.49);
-  block(g, white, 0, 1, -0.24, 0.27, 0.48, 0.03);
-  const headMesh = block(g, killer ? ink : white, 0, 1.69, 0, 0.94, 0.69, 0.71);
-  block(g, ink, 0, 1.71, -0.37, 0.98, 0.27, 0.07);
-  const legs = [],
-    arms = [],
-    knees = [],
-    shoes = [],
-    elbows = [];
-  for (const s of [-1, 1]) {
-    const ear = block(
-      g,
-      killer ? ink : white,
-      s * 0.32,
-      2.1,
-      0,
-      0.21,
-      killer ? 0.35 : 0.65,
-      0.25,
-    );
-    ear.rotation.z = -s * 0.24;
-    block(ear, accent, 0, 0.05, -0.13, 0.09, killer ? 0.14 : 0.38, 0.02);
-    block(g, 0x59f6da, s * 0.21, 1.71, -0.42, 0.22, 0.08, 0.03).rotation.z =
-      s * 0.4;
-    block(g, killer ? accent : ink, s * 0.49, 1.68, 0, 0.15, 0.36, 0.38);
-    const a = new THREE.Group();
-    a.position.set(s * 0.45, 1.29, 0);
-    g.add(a);
-    arms.push(a);
-    block(a, m, 0, -0.16, 0, 0.25, 0.34, 0.3);
-    const elbow = new THREE.Group();
-    elbow.position.y = -0.32;
-    a.add(elbow);
-    elbows.push(elbow);
-    block(elbow, m, 0, -0.13, 0, 0.23, 0.29, 0.26);
-    block(elbow, white, 0, -0.32, 0, 0.26, 0.24, 0.28);
-    const l = new THREE.Group();
-    l.position.set(s * 0.18, 0.65, 0);
-    g.add(l);
-    legs.push(l);
-    block(l, ink, 0, -0.145, 0, 0.26, 0.31, 0.29);
-    const knee = new THREE.Group();
-    knee.position.y = -0.295;
-    l.add(knee);
-    knees.push(knee);
-    block(knee, ink, 0, -0.145, 0, 0.24, 0.31, 0.26);
-    const shoe = new THREE.Group();
-    g.add(shoe);
-    shoes.push(shoe);
-    block(shoe, accent, 0, 0, -0.06, 0.32, 0.19, 0.48);
-    block(shoe, white, 0, -0.085, -0.06, 0.33, 0.06, 0.49);
-  }
-  block(g, accent, 0, 1.48, -0.37, 0.14, 0.06, 0.04);
-  block(g, ink, 0, 1.7, 0.36, 0.94, 0.1, 0.04);
-  block(g, ink, 0, 1, 0.25, 0.38, 0.38, 0.03).rotation.z = 0.78;
-  block(g, white, 0, 1, 0.28, 0.14, 0.14, 0.02);
-  const body = new THREE.Group(),
-    head = new THREE.Group();
-  body.position.y = 0.67;
-  head.position.y = 1.41;
-  g.add(body, head);
-  for (const part of [...g.children]) {
-    if (
-      part === body ||
-      part === head ||
-      legs.includes(part) ||
-      shoes.includes(part)
-    )
-      continue;
-    if (part.position.y >= 1.45) head.attach(part);
-    else body.attach(part);
-  }
-  body.attach(head);
-  g.userData = {
-    killer,
-    mascot: g.children.slice(),
-    arms,
-    legs,
-    m,
-    body,
-    head,
-    headMesh,
-    knees,
-    shoes,
-    elbows,
-  };
-  return g;
+function makeChar(color, killer) {
+  const human = makeHuman(color,killer);
+  const mesh = new THREE.Group();
+  mesh.add(human.root);
+  mesh.userData = {human,m:human.shirt};
+  return mesh;
 }
 function stage() {
   // Repeated building parts are instanced by finish.
@@ -887,268 +805,17 @@ function stage() {
 }
 stage();
 dressVenue(statG, boxes, true);
+const facilityBounds = boxes.filter(b => b.wall);
+const facilityFogNear = scene.fog.near, facilityFogFar = scene.fog.far;
 // 拍の頭で左右に乗り切る。腰→胸→頭の順に重心を移す。
 function phase(e) {
   const origin = danceClips[e.dance]?.beatOrigin ?? 0.45;
   return (Math.PI * (e.danceT - origin)) / CFG.dances[e.dance].beat;
 }
-// Q は1ノーツにつき左右2歩。着地で膝を縮め、逆脚を横に放り出す。
-function sidePose(e, u, g) {
-  const p = phase(e) * 3,
-    wave = Math.cos(p),
-    weight = Math.tanh(wave * 1.65) / 0.93;
-  const landing = Math.max(0, Math.cos(p * 2 - 0.55));
-  const spring = 0.14 * Math.sin(p) ** 2;
-  const y = 0.68 + spring - 0.115 * landing;
-  const lean = Math.cos(p - 0.28);
-  const cross = (1 - Math.cos(p * 0.5)) * 0.5;
-  g.rotation.set(0, e.yaw + 0.09 * Math.sin(p), 0);
-  u.body.position.set(0.075 * weight, y, 0);
-  u.body.rotation.set(
-    -0.055 - 0.11 * landing,
-    0.15 * Math.sin(p),
-    -0.43 * lean,
-  );
-  u.head.rotation.set(
-    -0.22 - 0.12 * landing,
-    -0.18 * Math.sin(p),
-    0.26 * lean - 0.1 * Math.cos(p - 0.8),
-  );
-  for (let i = 0; i < 2; i++) {
-    const s = i ? 1 : -1,
-      l = u.legs[i],
-      shoe = u.shoes[i],
-      knee = u.knees[i];
-    const lift = Math.max(0, -s * weight);
-    const ankle = 0.115 + spring + 0.31 * lift;
-    const foot = s * (0.63 + 0.14 * lift) - 0.13 * weight;
-    const hip = s * 0.18 + 0.075 * weight;
-    const dx = foot - hip,
-      dy = y - ankle;
-    const length = Math.hypot(dx, dy),
-      segment = Math.max(0.36, length / 2);
-    const bend = Math.acos(clamp(length / (2 * segment), 0, 1));
-    l.position.set(hip, y, 0);
-    l.rotation.set(bend, 0, Math.atan2(dx, dy), "ZXY");
-    l.children[0].scale.y = segment / 0.295;
-    l.children[0].position.y = -segment / 2;
-    knee.position.y = -segment;
-    knee.rotation.x = -2 * bend;
-    knee.children[0].scale.y = segment / 0.295;
-    knee.children[0].position.y = -segment / 2;
-    shoe.position.set(foot, ankle, -0.025);
-    shoe.rotation.set(0.2 * lift, -s * 0.24, -s * 0.25 * lift);
-    const a = u.arms[i],
-      elbow = u.elbows[i];
-    // 腕を大きく開いてから胸の前で交差させる
-    const open = 1 - Math.pow(cross, 2);
-    const hand = new THREE.Vector3(
-      s * (1.12 * open - 0.14),
-      0.84 + 0.17 * open + 0.12 * s * Math.sin(p),
-      -0.28 - 0.28 * (1 - open) + s * 0.085,
-    );
-    const joint = new THREE.Vector3(
-      s * (0.32 + 0.47 * open),
-      0.46 + 0.21 * open,
-      -0.22 - 0.15 * (1 - open),
-    );
-    const upper = joint.clone().sub(a.position),
-      lower = hand.sub(joint);
-    a.quaternion.setFromUnitVectors(downAxis, upper.clone().normalize());
-    a.children[0].scale.y = upper.length() / 0.32;
-    a.children[0].position.y = -upper.length() / 2;
-    elbow.position.y = -upper.length();
-    elbow.quaternion
-      .setFromUnitVectors(downAxis, lower.clone().normalize())
-      .premultiply(a.quaternion.clone().invert());
-    elbow.children[0].scale.y = lower.length() / 0.29;
-    elbow.children[0].position.y = -lower.length() / 2;
-    const palm = elbow.children[1];
-    palm.position.y = -lower.length();
-    palm.scale.set(1.05, 1.32, 0.55);
-    palm.quaternion.copy(a.quaternion).multiply(elbow.quaternion).invert();
-    palm.rotateZ(-s * 0.42 * open);
-  }
-  u.side = true;
-}
-const downAxis = new THREE.Vector3(0, -1, 0);
-function resetPose(u) {
-  for (let i = 0; i < 2; i++) {
-    const l = u.legs[i],
-      k = u.knees[i],
-      a = u.arms[i],
-      b = u.elbows[i];
-    for (const bone of [l, k, a, b]) {
-      bone.children[0].scale.y = 1;
-      bone.children[0].position.y =
-        bone === a ? -0.16 : bone === b ? -0.13 : -0.145;
-    }
-    k.position.y = -0.295;
-    b.position.y = -0.32;
-    b.children[1].position.y = -0.32;
-    b.children[1].scale.setScalar(1);
-    b.children[1].rotation.set(0, 0, 0);
-  }
-  u.side = false;
-}
-
-function transformGuest(e, u, g) {
-  const active = !u.killer && e.alive !== false && e.dance === 1;
-  if (active !== !!u.guest?.root.visible) {
-    if (!u.guest) {
-      u.guest = makeGuest();
-      g.add(u.guest.root);
-    }
-    u.guest.root.visible = active;
-    if (active && state === "play") {
-      puff(e.sx, 0.7, e.sz, 0xffd7a8, 9);
-      puff(e.sx, 1.3, e.sz, 0x79e7d5, 7, downStarGeometry);
-    }
-    u.mascot.forEach((part) => (part.visible = !active));
-    if (e === P && state === "play") {
-      snd(active ? 92 : 330, 0.13, "triangle", 0.2, active ? 420 : -220);
-    }
-  }
-  if (active) {
-    g.rotation.set(0, e.yaw, 0);
-    const time = danceAudioTime(e);
-    const beat = danceClips[1];
-    u.guest.dance(1.5 * Math.PI * (time - beat.beatOrigin) / CFG.dances[1].beat);
-  }
-  return active;
-}
-function pose(e, u, g) {
-  if (transformGuest(e, u, g)) return;
-
-  if (e.dance === 1) return sidePose(e, u, g);
-  if (u.side) resetPose(u);
-
-  const active = !!e.dance,
-    p = active ? phase(e) : tm * 10;
-  const side = Math.cos(p),
-    shoulder = Math.cos(p - 0.48),
-    nod = Math.cos(p - 0.82);
-  const walk = Math.hypot(e.x - (e.lx ?? e.x), e.z - (e.lz ?? e.z)) > 0.001;
-  e.lx = e.x;
-  e.lz = e.z;
-  const low = active ? 0.5 + 0.5 * Math.cos(2 * p - 0.4) : 0;
-  const shift = active ? 0.14 * side : 0,
-    drop = e.dance === 4 ? 0.24 + 0.08 * low : active ? 0.055 + 0.12 * low : 0;
-  const style = e.dance;
-  g.rotation.set(
-    0,
-    e.yaw + (style === 4 ? p : active ? 0.21 * Math.sin(p) : 0),
-    style === 5 ? 0.065 * side : style === 2 ? 0.18 * side : 0,
-  );
-  u.body.position.set(shift, 0.67 - drop, 0);
-  u.body.rotation.set(
-    style === 4 ? -0.53 + 0.14 * side : active ? -0.09 - 0.11 * low : 0,
-    active ? 0.32 * Math.sin(p) : 0,
-    active ? -0.42 * shoulder : 0,
-  );
-  u.head.rotation.set(
-    active ? -0.13 * Math.sin(2 * p) : 0,
-    active ? -0.29 * Math.sin(p) : 0,
-    active ? 0.31 * shoulder - 0.19 * nod : 0,
-  );
-  u.legs.forEach((l, i) => {
-    const s = i ? 1 : -1;
-    const foot =
-      style === 5
-        ? s * 0.19
-        : style === 2
-          ? s * (0.29 + 0.13 * s * side)
-          : style === 4
-            ? s * (0.46 + 0.2 * s * side)
-            : active
-              ? s * 0.35
-              : s * 0.19;
-    const ankle = active
-      ? 0.115 + (style === 5 ? 0.084 : 0.1) * Math.max(0, -s * side)
-      : 0.115;
-    const dx = foot - (s * 0.18 + shift),
-      dy = 0.67 - drop - ankle;
-    const bend = Math.acos(clamp(Math.hypot(dx, dy) / 0.59, 0, 1));
-    l.position.set(s * 0.18 + shift, 0.67 - drop, 0);
-    l.rotation.set(
-      style === 5
-        ? 0.32 + s * side * 0.27
-        : style === 2
-          ? bend + s * side * 0.43
-          : active
-            ? bend
-            : walk
-              ? s * Math.sin(p) * 0.55
-              : 0,
-      0,
-      Math.atan2(dx, dy),
-      "ZXY",
-    );
-    u.knees[i].rotation.x =
-      style === 5 ? -0.55 - s * side * 0.3 : active ? -2 * bend : 0;
-    u.shoes[i].position.set(
-      foot,
-      ankle,
-      style === 5
-        ? s * side * 0.45
-        : style === 2
-          ? s * side * 0.41
-          : active
-            ? style === 4
-              ? s * 0.42 * Math.sin(p)
-              : -0.04
-            : walk
-              ? -s * Math.sin(p) * 0.29
-              : 0,
-    );
-    u.shoes[i].rotation.y =
-      -s * (style === 2 ? 0.24 + 0.32 * Math.max(0, -s * side) : 0.16);
-    u.shoes[i].rotation.x = style === 5 ? -0.62 * Math.max(0, -s * side) : 0;
-    const arm = u.arms[i],
-      elbow = u.elbows[i];
-    if (active) {
-      // 横揺れは両肘を張り、胸の前で拳を返す。高速では交互に突き上げる。
-      arm.rotation.set(
-        style === 4
-          ? 1.15 + 0.65 * s * side
-          : style === 2
-            ? 0.85 + 0.73 * s * side
-            : 0.48 + 0.32 * s * side,
-        0,
-        s *
-          (style === 3
-            ? 1.72 + 0.94 * s * side
-            : style === 2
-              ? 1.22 + 0.46 * low
-              : 0.88 + 0.34 * s * shoulder),
-      );
-      elbow.rotation.set(
-        1.42 + 0.28 * Math.sin(p),
-        s * 0.16,
-        -s * (1.15 + 0.35 * s * side),
-      );
-      if (style === 2) {
-        const reach = (1 + Math.tanh(s * Math.sin(p) * 3)) * 0.5;
-        arm.rotation.set(
-          0.92 * (1 - reach),
-          0.24 * s * (1 - reach),
-          s * (0.3 + 1.92 * reach),
-        );
-        elbow.rotation.set(
-          0.17 + 1.3 * (1 - reach),
-          0,
-          -s * (0.14 + 1.05 * (1 - reach)),
-        );
-      }
-    } else {
-      arm.rotation.set(
-        e.team === "K" ? 1.18 : walk ? -s * Math.sin(p) * 0.44 : 0,
-        0,
-        s * 0.16,
-      );
-      elbow.rotation.set(0.17, 0, 0);
-    }
-  });
+function pose(e, u, g, dt = 1 / 60) {
+  const spin = e.dance === 4 ? phase(e) : e.dance === 2 ? .17 * Math.sin(phase(e)) : 0;
+  g.rotation.set(0,e.yaw + spin,0);
+  u.human.motion(e,dt);
 }
 const glowCanvas = document.createElement("canvas");
 glowCanvas.width = glowCanvas.height = 64;
@@ -1314,8 +981,8 @@ function sway(e, s) {
     e.sz = e.z;
     return;
   }
-  let x = clamp(e.x + dx, -34, 34),
-    z = clamp(e.z + dz, -34, 34);
+  let x = clamp(e.x + dx, -arenaLimit, arenaLimit),
+    z = clamp(e.z + dz, -arenaLimit, arenaLimit);
   if (e.superT > 0 && e.dance === 1) {
     e.sx = x;
     e.sz = z;
@@ -1493,7 +1160,7 @@ function mk(team, i, x, z, yaw) {
     cd: 0,
     flash: 0,
     t: Math.random() * 9,
-    name: (killer ? "キラー" : "ダンサー") + "AB"[i],
+    name: (killer ? "キラー" : "ダンサー") + "ABC"[i],
     ai: {
       t: 0,
       st: "approach",
@@ -1886,6 +1553,8 @@ function scoreBeat(d, quality) {
   }
   if (total > 0) feedback(d, "正気度 −" + total);
   d.damage += total;
+  if (d.superT > 0 && d.dance === 4 && teamSize === 1)
+    d.hp = Math.min(CFG.dHP, d.hp + 2 * quality);
   if (d.superT > 0 && d.dance === 4)
     for (const ally of ents)
       if (ally !== d && ally.team === "D" && ally.alive && !ally.dance &&
@@ -2067,9 +1736,9 @@ function drawMini() {
   mm.style.display = on ? "block" : "none";
   if (!on) return;
   const v = viewE(),
-    S = 150 / 72,
-    X = (x) => (x + 36) * S,
-    Z = (z) => (z + 36) * S;
+    S = 150 / ((arenaLimit + 2) * 2),
+    X = (x) => (x + arenaLimit + 2) * S,
+    Z = (z) => (z + arenaLimit + 2) * S;
   mc.clearRect(0, 0, 150, 150);
   for (const b of boxes) {
     if (b.wall) continue;
@@ -2462,7 +2131,7 @@ function doAbil() {
   if (!useAbility(P)) say("近くに蘇生できる味方がいません", 1.4, true);
 }
 function killerShot(e) {
-  const spread = aimHeld ? 0 : .036;
+  const spread = aimHeld ? 0 : .026;
   const yaw = e.yaw + (Math.random() - .5) * spread;
   const pitch = e.pitch + (Math.random() - .5) * spread;
   const cp = Math.cos(pitch);
@@ -2588,13 +2257,14 @@ function update(dt) {
       continue;
     }
     if (e.human) playerUpdate(e, dt);
-    else if (e.team === "K") aiK(e, dt);
-    else aiD(e, dt);
+    else if (!lesson && e.team === "K") aiK(e, dt);
+    else if (!lesson) aiD(e, dt);
     if (e.insane) e.yaw += dt * 0.2;
   }
 
   updBullets(dt);
   updItems(dt);
+  if (lesson) { tickLesson(); return; }
   if (state === "play") {
     let w = null,
       why = "";
@@ -2688,17 +2358,16 @@ function animate(dt) {
     if (!e.alive) {
       if (u.danceFx) u.danceFx.visible = false;
       if (!e.downPlayed) comicDown(e);
-      transformGuest(e, u, g);
       g.rotation.x += (-1.45 - g.rotation.x) * Math.min(1, dt * 8);
       g.position.y = e.y + 0.25;
       continue;
     }
     e.downPlayed = false;
-    pose(e, u, g);
+    pose(e, u, g, dt);
     g.updateMatrixWorld(true);
-    const head = u.guest?.root.visible ? u.guest.head : u.headMesh;
+    const head = u.human.head;
     const point = e.headOffset ||= new THREE.Vector3();
-    point.set(0, u.guest?.root.visible ? 0.14 : 0, 0);
+    point.set(0,.14,0);
     head.localToWorld(point).sub(g.position);
     danceEffects(e, g);
     contactShadow(e);
@@ -2743,8 +2412,7 @@ function updateOverheadBars() {
       };
     }
     bar.sprite.visible = true;
-    const human = mesh.userData.guest?.root.visible;
-    bar.sprite.position.set(0, e.team === "K" ? 2.48 : human ? 2.4 : 2.66, 0);
+    bar.sprite.position.set(0,2.42,0);
     const value = Math.round(
       clamp(e.team === "K" ? e.san / e.maxSan : e.hp / CFG.dHP, 0, 1) * 90,
     );
@@ -2764,7 +2432,8 @@ let aimZoom = 0;
 function pullKillerLook(dt, now) {
   if (paused || intro > 0 || P.team !== "K" || !P.alive || P.insane ||
       P.stun > 0 || reducedMotion.matches || now - lastManualLook < 180) return;
-  let nearest = 4.5, offset = 0;
+  const range = 5;
+  let nearest = range, offset = 0;
   for (const dancer of ents) {
     if (dancer.team !== "D" || !dancer.alive || !dancer.dance ||
         Math.abs(dancer.y - P.y) > 2) continue;
@@ -2778,8 +2447,8 @@ function pullKillerLook(dt, now) {
     nearest = distance;
     offset = angle;
   }
-  const pull = (1 - nearest / 4.5) * (aimHeld ? .48 : 1);
-  P.yaw += clamp(offset * .7, -.24, .24) * pull * dt;
+  const pull = (1 - nearest / range) * (aimHeld ? .48 : 1);
+  P.yaw += clamp(offset * .85, -.30, .30) * pull * dt;
 }
 function updCam(dt) {
   const v = viewE();
@@ -2831,7 +2500,7 @@ function updCam(dt) {
     const px = x + backX * next;
     const pz = z + backZ * next;
     const py = v.y + 1.6 + rise * next;
-    if (Math.abs(px) > 34.7 || Math.abs(pz) > 34.7 ||
+    if (Math.abs(px) > arenaLimit + .7 || Math.abs(pz) > arenaLimit + .7 ||
         py < 0.25 || py > hallCeiling - 0.25 ||
         boxes.some((b) => b.h + 0.22 > py && boxDist(px, pz, b) < 0.26))
       break;
@@ -2921,19 +2590,17 @@ function clearAll() {
   puffs = [];
 }
 function mkEnts() {
-  ents = [
-    mk("K", 0, -7, 30, 0),
-    mk("K", 1, 7, 30, 0),
-    mk("D", 0, -7, -30, Math.PI),
-    mk("D", 1, 7, -30, Math.PI),
-  ];
+  const positions = teamSize === 1 ? [0] : teamSize === 2 ? [-7,7] : [-9,0,9];
+  const spawn = arena === "park" ? arenaLimit - 3.7 : 30;
+  ents = ["K","D"].flatMap(team => positions.map((x,i) =>
+    mk(team,i,x,team === "K" ? spawn : -spawn,team === "K" ? 0 : Math.PI)));
   ents.forEach((e) => scene.add(e.mesh));
 }
 function begin() {
   $("cross").style.display = "";
   freeLook = false;
   $("hud").classList.toggle("training", practice);
-  roundT = roundDuration = cpuRun?.stage.seconds ?? CFG.round;
+  roundT = roundDuration = cpuRun?.stage.seconds ?? (CFG.round + (teamSize - 2) * 20);
   clearStageBanner();
   clearDanceCallout();
   release();
@@ -2959,10 +2626,11 @@ function begin() {
   P.human = true;
   role = P.team;
 }
-function startGame(r, hs, fill) {
+function startGame(r, hs, fill, options = matchOptions) {
   practice = false;
   audio();
   clearAll();
+  arenaSelection(cpuRun ? "facility" : options.map === "random" ? MAP_IDS[Math.floor(Math.random()*MAP_IDS.length)] : options.map, cpuRun ? 2 : options.size);
   genMap();
   placeItems();
   mkEnts();
@@ -2999,11 +2667,13 @@ function startGame(r, hs, fill) {
         h.conn.send({
           t: "start",
           encore: true,
+          arena,
+          size: teamSize,
           kits: ents.map((e) => e.kit),
           names: ents.map((e) => e.name),
           keep: fill === false ? keep : null,
           you: ents.indexOf(h.ent),
-          map: boxes
+          map: (arena === "park" ? [] : boxes)
             .filter((b) => !b.wall)
             .map((b) => [b.x, b.z, b.w, b.d, b.h, b.m ? 1 : 0]),
           it: items.map((i) => [i.x, i.z, i.kind]),
@@ -3030,15 +2700,14 @@ function netStart(m) {
   net.legacy = !m.encore;
   audio();
   clearAll();
-  rndG.clear();
-  for (let i = boxes.length - 1; i >= 0; i--)
-    if (!boxes[i].wall) boxes.splice(i, 1);
-  m.map.forEach((b) =>
-    addBox(b[0], b[1], b[2], b[3], b[4], false, b[5] ? 0x9fefff : undefined),
-  );
-  dressVenue(rndG, boxes, false);
+  arenaSelection(m.arena, m.size);
+  if (arena === "park") buildPark();
+  else {
+    m.map.forEach(b => addBox(b[0],b[1],b[2],b[3],b[4],false,b[5] ? 0x9fefff : undefined));
+    dressVenue(rndG, boxes, false);
+    bakeHallFloor();
+  }
   genCover();
-  bakeHallFloor();
   itemG.clear();
   items = [];
   m.it.forEach(([x, z, k]) => addItem(x, z, k));
@@ -3113,12 +2782,18 @@ function showEnd() {
   $("s-end").classList.toggle("club-finale", P.win === "D");
 }
 function toTitle() {
+  if (lesson) {
+    lesson = null;
+    $("lesson").hidden = true;
+  }
   practice = false;
   disconnectMatch();
   cpuRun = null;
   clearStageBanner();
   clearDanceCallout();
   state = "menu";
+  if (document.pointerLockElement === cv) document.exitPointerLock();
+  freeLook = false;
   clearAll();
   P = null;
   cv.style.filter = "none";
@@ -3230,6 +2905,7 @@ addEventListener("mouseup", (e) => {
 });
 addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("keydown", (e) => {
+  if (lesson && e.code === "KeyX") { leaveLesson(); return; }
   if (e.code === "Escape" && state === "play" && freeLook && !paused) {
     release();
     paused = true;
@@ -3523,21 +3199,19 @@ const shotStart = new THREE.Vector3();
 const shotEnd = new THREE.Vector3();
 const hitPoint = new THREE.Vector3();
 const shotRay = new THREE.Raycaster();
+const shotSide = new THREE.Vector3();
+const shotUp = new THREE.Vector3();
 function danceHit(b, d, from) {
   if (Math.hypot(b.x - d.sx, b.z - d.sz) > 1.45 ||
       b.y < d.y - .1 || b.y > d.y + 2.65) return null;
   const {mesh} = d;
   const u = mesh.userData;
-  const guest = u.guest?.root.visible ? u.guest : null;
-  const key = guest ? "guestHitMeshes" : "mascotHitMeshes";
-  if (!u[key]) {
-    const parts = u[key] = [];
-    const addMesh = part => { if (part.isMesh) parts.push(part); };
-    if (guest) guest.root.traverse(addMesh);
-    else u.mascot.forEach(part => part.traverse(addMesh));
+  if (!u.hitMeshes) {
+    u.hitMeshes = [];
+    u.human.root.traverse(part => { if (part.isMesh) u.hitMeshes.push(part); });
   }
-  const parts = u[key];
-  const head = guest ? guest.head : u.head;
+  const parts = u.hitMeshes;
+  const head = u.human.head;
   // Use the pose last drawn, translated to the current simulation position.
   const dx = mesh.position.x - d.sx, dy = mesh.position.y - d.y, dz = mesh.position.z - d.sz;
   shotEnd.set(b.x + dx, b.y + dy, b.z + dz);
@@ -3549,6 +3223,19 @@ function danceHit(b, d, from) {
     direction.normalize();
     shotRay.ray.origin.set(from.x + dx, from.y + dy, from.z + dz);
     struck = shotRay.intersectObjects(parts, false)[0]?.object;
+    // Count grazes within the visible projectile as body hits.
+    if (!struck) {
+      const skim = .055;
+      shotSide.set(-direction.z,0,direction.x).normalize();
+      shotUp.crossVectors(direction,shotSide).normalize();
+      for (const axis of [shotSide,shotUp]) {
+        for (const sign of [-1,1]) {
+          shotRay.ray.origin.set(from.x + dx,from.y + dy,from.z + dz)
+            .addScaledVector(axis, sign * skim);
+          if (shotRay.intersectObjects(parts,false).length) return "body";
+        }
+      }
+    }
   } else {
     struck = parts.find(part => {
       if (!part.geometry.boundingBox) part.geometry.computeBoundingBox();
