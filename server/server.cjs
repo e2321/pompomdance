@@ -80,12 +80,13 @@ function lobby(room) {
     quick: room.quick,
     size: room.size,
     map: room.map,
+    duration: room.duration,
   });
 }
 function start(room) {
   if (!room || room.playing || !room.players.length) return;
   room.playing = true;
-  broadcast(room, { op: "start", players: roster(room), size: room.size, map: room.map });
+  broadcast(room, { op: "start", players: roster(room), size: room.size, map: room.map, duration: room.duration });
 }
 function remove(ws) {
   const room = ws.room;
@@ -149,6 +150,7 @@ function enter(ws, m) {
       version,
       size,
       map,
+      duration:0,
       quick,
       end: Date.now() + 20000,
       players: [],
@@ -166,7 +168,7 @@ wss.on("connection", (ws) => {
   ws.id = nextId++;
   ws.alive = true;
   ws.on("pong", () => (ws.alive = true));
-  send(ws, { op: "id", id: ws.id, version: 2, musicVersion: 3, matchVersion: 4, matchVersions: [4,5] });
+  send(ws, { op: "id", id: ws.id, version: 2, musicVersion: 3, matchVersion: 4, matchVersions: [4,5], roomRules: true });
   let count = 0,
     epoch = Date.now();
   ws.on("message", (raw) => {
@@ -186,6 +188,14 @@ wss.on("connection", (ws) => {
     const r = ws.room;
     if (!r) return;
     const host = r.players[0];
+    if (m.op === "rules" && ws === host && !r.quick && !r.playing && r.version === 5) {
+      if (![1,2,3].includes(m.size) || !["facility","park","random"].includes(m.map) ||
+          ![0,60,120,180].includes(m.duration) ||
+          ["D","K"].some(team => r.players.filter(p => p.loadout.team === team).length > m.size))
+        return lobby(r);
+      Object.assign(r,{size:m.size,map:m.map,duration:m.duration});
+      return lobby(r);
+    }
     if (m.op === "start" && ws === host && !r.quick) return start(r);
     if (
       m.op !== "packet" ||
