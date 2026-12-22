@@ -64,6 +64,39 @@ function onlineMenu() {
   btn(s, tr("参加する", "Join"), () => joinMatch(field.value));
   back(s);
 }
+function lobbyRules(panel, room, editable, save) {
+  const options = document.createElement("div");
+  options.className = "room-rules";
+  const fields = [
+    [tr("人数","Team size"),"size",room.size || 2,[[1,"1v1"],[2,"2v2"],[3,"3v3"]]],
+    [tr("マップ","Map"),"map",room.map || "facility",[
+      ["facility",tr("廃施設","Facility")],["park","PARK"],["random",tr("ランダム","Random")]]],
+    [tr("制限時間","Time limit"),"duration",room.duration || 0,[
+      [0,tr("標準","Default")],[60,"1:00"],[120,"2:00"],[180,"3:00"]]],
+  ];
+  const controls = {};
+  for (const [title,key,current,values] of fields) {
+    const label = document.createElement("label");
+    label.textContent = title;
+    const control = controls[key] = document.createElement("select");
+    control.name = key;
+    control.disabled = !editable;
+    for (const [value,text] of values) {
+      const option = new Option(text,value,false,value === current);
+      if (key === "size") option.disabled = ["K","D"].some(team =>
+        room.players.filter(player => player.team === team).length > value);
+      control.add(option);
+    }
+    label.append(control);
+    options.append(label);
+  }
+  const apply = () => save({
+    size:Number(controls.size.value),map:controls.map.value,duration:Number(controls.duration.value),
+  });
+  Object.values(controls).forEach(control => control.onchange = apply);
+  panel.append(options);
+}
+
 async function joinMatch(name) {
   disconnectMatch();
   const endpoint =
@@ -107,7 +140,7 @@ async function joinMatch(name) {
     if (matchConnect !== controller) return;
     matchConnect = null;
   }
-  let id, ws, version;
+  let id, ws, version, editableRules;
   try {
     ws = new WebSocket(endpoint);
   } catch {
@@ -132,6 +165,7 @@ async function joinMatch(name) {
       if (![4,5].includes(version) || (version === 4 && (matchOptions.size !== 2 || matchOptions.map !== "facility")))
         return failure(tr("対戦サーバーを更新してください。", "The match server needs an update."));
       id = m.id;
+      editableRules = version === 5 && m.roomRules === true;
       send({ op: "enter", mode: matchMode, name, version, ...matchOptions, ...chosenKit });
     }
     if (m.op === "error" || m.op === "closed") {
@@ -153,6 +187,7 @@ async function joinMatch(name) {
           " / " + (m.size || 2) * 2 + "　" +
           (m.quick ? 20 - m.remaining + "s / 20s" : ""),
       );
+      if (!m.quick && editableRules) lobbyRules(room,m,m.players[0].id === id,rules => send({op:"rules",...rules}));
       if (!m.quick && m.players[0].id === id)
         btn(room, tr("試合開始", "Start match"), () => send({ op: "start" }));
       back(room);
@@ -183,7 +218,7 @@ async function joinMatch(name) {
           if (conn) net.conns.push(conn);
           return { team: p.team, kit: p, name: p.team + " " + (i + 1), conn };
         });
-        startGame(null, hs, true, {map:m.map || "facility",size:m.size || 2});
+        startGame(null, hs, true, {map:m.map || "facility",size:m.size || 2,duration:m.duration});
       }
     }
     if (m.op === "left") {

@@ -16,6 +16,7 @@ function validHostPacket(v) {
     if (![1,2,3].includes(size) || (v.arena != null && !MAP_IDS.includes(v.arena))) return false;
     return (
       !P &&
+      (v.duration == null || (Number.isFinite(v.duration) && v.duration >= 30 && v.duration <= 300)) &&
       Number.isInteger(v.you) &&
       v.you >= 0 &&
       v.you < size * 2 &&

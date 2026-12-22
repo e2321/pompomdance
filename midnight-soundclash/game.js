@@ -290,6 +290,13 @@ const lookoutTop = 4.32;
 const hallCeiling = 8.8;
 const hallLampHeight = 7.825;
 
+function spawnSlots() {
+  const positions = teamSize === 1 ? [0] : teamSize === 2 ? [-7,7] : [-9,0,9];
+  const distance = arena === "park" ? arenaLimit - 3.7 : 30;
+  return ["K","D"].flatMap(team => positions.map((x,i) =>
+    ({team,i,x,z:team === "K" ? distance : -distance})));
+}
+
 function genMap() {
   rndG.clear();
   if (arena === "park") {
@@ -310,6 +317,7 @@ function genMap() {
   for (const side of [-1, 1])
     for (let i = 0; i < 18; i++)
       addBox(side * (3 + (17.5 - i) * lookoutStepRun), 0, lookoutStepRun, 3.4, (i + 1) * 0.24);
+  const spawns = spawnSlots();
   const lookoutClearance = { x: 0, z: 0, w: 40, d: 11 };
   let n = 0,
     tr = 0;
@@ -330,12 +338,7 @@ function genMap() {
       Math.abs(z) + d / 2 > 33 ||
       ovl(a, b, 2.5) ||
       ovl(a, lookoutClearance, 0) || ovl(b, lookoutClearance, 0) ||
-      [
-        [-7, 30],
-        [7, 30],
-        [-7, -30],
-        [7, -30],
-      ].some(([sx, sz]) => boxDist(sx, sz, a) < 4 || boxDist(sx, sz, b) < 4) ||
+      spawns.some(({x,z}) => boxDist(x,z,a) < 4 || boxDist(x,z,b) < 4) ||
       boxes.some((o) => !o.wall && (ovl(a, o, 1.8) || ovl(b, o, 1.8)))
     )
       continue;
@@ -355,12 +358,7 @@ function genMap() {
       ovl(a, b, 3) ||
       ovl(a, lookoutClearance, 0) || ovl(b, lookoutClearance, 0) ||
       boxes.some((o) => !o.wall && (ovl(a, o, 1.8) || ovl(b, o, 1.8))) ||
-      [
-        [-7, 30],
-        [7, 30],
-        [-7, -30],
-        [7, -30],
-      ].some(([sx, sz]) => boxDist(sx, sz, a) < 4 || boxDist(sx, sz, b) < 4)
+      spawns.some(({x,z}) => boxDist(x,z,a) < 4 || boxDist(x,z,b) < 4)
     )
       continue;
     addBox(x, z, w, d, 3, false, 0x9fefff);
@@ -623,7 +621,28 @@ function groundAt(x, z, ceiling = Infinity) {
       ground = b.h;
   return ground;
 }
+function positionClear(x,y,z) {
+  return Math.abs(x) <= arenaLimit && Math.abs(z) <= arenaLimit &&
+    !boxes.some(box => box.h > y + .001 && boxDist(x,z,box) < RAD);
+}
+function escapeCover(e) {
+  if (positionClear(e.x,e.y,e.z)) return;
+  // Pick a nearby clear point, preferring the same surface height.
+  const cx = clamp(e.x,-arenaLimit,arenaLimit), cz = clamp(e.z,-arenaLimit,arenaLimit);
+  for (let radius = 0; radius <= 10; radius += .35) {
+    const points = Math.max(1,Math.ceil(radius * 18));
+    for (let i = 0; i < points; i++) {
+      const angle = i * Math.PI * 2 / points;
+      const x = cx + Math.cos(angle) * radius, z = cz + Math.sin(angle) * radius;
+      if (!positionClear(x,e.y,z)) continue;
+      e.x = x;
+      e.z = z;
+      return;
+    }
+  }
+}
 function moveE(e, dx, dz) {
+  escapeCover(e);
   const parts = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2));
   for (let i = 0; i < parts; i++) {
     for (const [mx, mz] of [[dx / parts, 0], [0, dz / parts]]) {
@@ -2590,17 +2609,19 @@ function clearAll() {
   puffs = [];
 }
 function mkEnts() {
-  const positions = teamSize === 1 ? [0] : teamSize === 2 ? [-7,7] : [-9,0,9];
-  const spawn = arena === "park" ? arenaLimit - 3.7 : 30;
-  ents = ["K","D"].flatMap(team => positions.map((x,i) =>
-    mk(team,i,x,team === "K" ? spawn : -spawn,team === "K" ? 0 : Math.PI)));
-  ents.forEach((e) => scene.add(e.mesh));
+  ents = spawnSlots().map(({team,i,x,z}) => mk(team,i,x,z,team === "K" ? 0 : Math.PI));
+  for (const e of ents) {
+    escapeCover(e);
+    e.sx = e.x;
+    e.sz = e.z;
+    scene.add(e.mesh);
+  }
 }
-function begin() {
+function begin(duration) {
   $("cross").style.display = "";
   freeLook = false;
   $("hud").classList.toggle("training", practice);
-  roundT = roundDuration = cpuRun?.stage.seconds ?? (CFG.round + (teamSize - 2) * 20);
+  roundT = roundDuration = cpuRun?.stage.seconds ?? (duration || CFG.round + (teamSize - 2) * 20);
   clearStageBanner();
   clearDanceCallout();
   release();
@@ -2658,7 +2679,7 @@ function startGame(r, hs, fill, options = matchOptions) {
       return false;
     });
   setCpuRoster();
-  begin();
+  begin(options.duration);
   if (net.host && net.g) net.g.presence({});
   if (net.host)
     hs.forEach(
@@ -2669,6 +2690,7 @@ function startGame(r, hs, fill, options = matchOptions) {
           encore: true,
           arena,
           size: teamSize,
+          duration: roundDuration,
           kits: ents.map((e) => e.kit),
           names: ents.map((e) => e.name),
           keep: fill === false ? keep : null,
@@ -2723,7 +2745,7 @@ function netStart(m) {
     if (m.names && m.names[i]) e.name = m.names[i];
   });
   P = ents[m.you];
-  begin();
+  begin(m.duration);
   if (net.legacy)
     $("tip").textContent = "旧版ホストのため、旧版のダメージ判定を使用します。";
   paused = true;
@@ -3075,15 +3097,16 @@ function applySnap(m) {
     }
     if (e === P) {
       const ctl = e.alive && !e.insane && e.stun <= 0 && e.act <= 0;
-      if (!ctl || Math.hypot(v[0] - e.x, v[1] - e.z) > 1.5) {
+      const y = v[SK.indexOf("y")];
+      const localValid = positionClear(e.x,e.y,e.z);
+      if (!ctl || !localValid || Math.hypot(v[0] - e.x, v[1] - e.z) > 1.5 ||
+          Math.abs(y - e.y) > 1.35) {
         e.x = v[0];
         e.z = v[1];
-      }
-      const y = v[SK.indexOf("y")];
-      if (!ctl || Math.abs(y - e.y) > 1.35) {
         e.y = y;
         e.vy = v[SK.indexOf("vy")];
         e.grounded = v[SK.indexOf("grounded")];
+        escapeCover(e);
       }
       e.tx = e.x;
       e.tz = e.z;
@@ -3309,8 +3332,9 @@ function clientTick(dt) {
           tz = a.z;
         }
         const ks = Math.min(1, dt * 30);
-        e.x += (tx - e.x) * ks;
-        e.z += (tz - e.z) * ks;
+        const x = e.x + (tx - e.x) * ks, z = e.z + (tz - e.z) * ks;
+        if (positionClear(x,e.y,z)) { e.x = x; e.z = z; }
+        else if (positionClear(e.tx,e.y,e.tz)) { e.x = e.tx; e.z = e.tz; }
       } else {
         e.x += (e.tx - e.x) * k;
         e.z += (e.tz - e.z) * k;

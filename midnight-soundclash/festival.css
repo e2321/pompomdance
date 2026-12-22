@@ -535,3 +535,7 @@
 .arena-choices .menu-placeholder {display:block;aspect-ratio:2.3;background:#383d33}
 
 #lesson {position:absolute;z-index:4;top:14%;left:50%;transform:translateX(-50%);width:max-content;max-width:86vw;padding:10px 16px;background:#20231f;color:#f2eee3;border-left:4px solid #d9e65a;text-align:center}
+
+.room-rules { display:flex; flex-wrap:wrap; gap:10px; margin:4px 0 8px; }
+.room-rules label { display:flex; align-items:center; gap:.3em; }
+.room-rules select:disabled { opacity:.8; }
